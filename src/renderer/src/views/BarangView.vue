@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, computed } from 'vue'
 import { useBarangStore } from '../stores/barang'
 import type { Barang } from '../stores/barang'
 
@@ -7,6 +7,9 @@ const barangStore = useBarangStore()
 
 const showForm = ref(false)
 const editingId = ref<number | null>(null)
+
+const searchQuery = ref('')
+const filterJenis = ref('')
 
 const form = ref<Barang>({
   nama: '',
@@ -19,6 +22,15 @@ const form = ref<Barang>({
 
 onMounted(() => {
   barangStore.fetchBarang()
+})
+
+const filteredBarang = computed(() => {
+  return barangStore.items.filter(b => {
+    const matchSearch = b.nama.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
+                        (b.deskripsi && b.deskripsi.toLowerCase().includes(searchQuery.value.toLowerCase()))
+    const matchJenis = !filterJenis.value || b.jenis === filterJenis.value
+    return matchSearch && matchJenis
+  })
 })
 
 const openForm = (barang?: Barang) => {
@@ -77,9 +89,19 @@ const deleteBarang = async (id: number) => {
 
     <div v-if="barangStore.error" class="error">{{ barangStore.error }}</div>
 
+    <!-- Search and Filter Section -->
+    <div v-if="barangStore.items.length" class="search-filter-container">
+      <input v-model="searchQuery" type="text" placeholder="🔍 Cari nama barang..." class="search-input" />
+      <select v-model="filterJenis" class="filter-select">
+        <option value="">Semua Jenis</option>
+        <option value="bahan">🍳 Bahan Baku</option>
+        <option value="kemasan">📦 Kemasan</option>
+      </select>
+    </div>
+
     <!-- Desktop Table View -->
     <div class="table-container show-table">
-      <table v-if="barangStore.items.length" class="table">
+      <table v-if="filteredBarang.length" class="table">
         <thead>
           <tr>
             <th>No</th>
@@ -93,7 +115,7 @@ const deleteBarang = async (id: number) => {
           </tr>
         </thead>
         <tbody>
-          <tr v-for="(barang, index) in barangStore.items" :key="barang.id">
+          <tr v-for="(barang, index) in filteredBarang" :key="barang.id">
             <td>{{ index + 1 }}</td>
             <td>{{ barang.nama }}</td>
             <td>
@@ -112,45 +134,34 @@ const deleteBarang = async (id: number) => {
           </tr>
         </tbody>
       </table>
+      <div v-else-if="barangStore.items.length" class="empty">Barang tidak ditemukan</div>
+      <div v-else class="empty">Belum ada data barang</div>
     </div>
 
-    <!-- Mobile Card View -->
-    <div class="cards-container hide-cards">
-      <div v-if="barangStore.items.length" class="cards">
-        <div v-for="(barang, index) in barangStore.items" :key="barang.id" class="card">
-          <h3 class="card-title">{{ barang.nama }}</h3>
-          <div class="card-content">
-            <div class="card-row">
-              <span class="card-label">No</span>
-              <span class="card-value">{{ index + 1 }}</span>
-            </div>
-            <div class="card-row">
-              <span class="card-label">Jenis</span>
-              <span class="card-value">{{ barang.jenis === 'kemasan' ? 'Kemasan' : 'Bahan Baku' }}</span>
-            </div>
-            <div class="card-row">
-              <span class="card-label">Harga</span>
-              <span class="card-value">Rp {{ barang.harga.toLocaleString('id-ID') }}</span>
-            </div>
-            <div class="card-row">
-              <span class="card-label">Satuan</span>
-              <span class="card-value">{{ barang.satuan }}</span>
-            </div>
-            <div class="card-row">
-              <span class="card-label">Stok</span>
-              <span class="card-value">{{ barang.stok }}</span>
-            </div>
-            <div v-if="barang.deskripsi" class="card-row">
-              <span class="card-label">Deskripsi</span>
-              <span class="card-value">{{ barang.deskripsi }}</span>
+    <!-- Mobile Compact List View -->
+    <div class="mobile-list-container hide-cards">
+      <div v-if="filteredBarang.length" class="compact-list">
+        <div v-for="(barang, index) in filteredBarang" :key="barang.id" class="list-item">
+          <div class="item-info">
+            <span class="item-index">{{ index + 1 }}.</span>
+            <div class="item-details">
+              <span class="item-name">{{ barang.nama }}</span>
+              <div class="item-sub">
+                <span :class="['badge', barang.jenis === 'kemasan' ? 'badge-kemasan' : 'badge-bahan', 'badge-small']">
+                  {{ barang.jenis === 'kemasan' ? 'Kemasan' : 'Bahan' }}
+                </span>
+                <span class="item-price">Rp {{ barang.harga.toLocaleString('id-ID') }}/{{ barang.satuan }}</span>
+                <span class="item-stok">Stok: {{ barang.stok }}</span>
+              </div>
             </div>
           </div>
-          <div class="card-actions">
-            <button class="btn btn-sm btn-edit" @click="openForm(barang)">Edit</button>
-            <button class="btn btn-sm btn-delete" @click="deleteBarang(barang.id!)">Hapus</button>
+          <div class="item-actions">
+            <button class="btn-action-icon edit" @click="openForm(barang)" title="Edit">✏️</button>
+            <button class="btn-action-icon delete" @click="deleteBarang(barang.id!)" title="Hapus">🗑️</button>
           </div>
         </div>
       </div>
+      <div v-else-if="barangStore.items.length" class="empty">Barang tidak ditemukan</div>
       <div v-else class="empty">Belum ada data barang</div>
     </div>
 
@@ -558,6 +569,163 @@ const deleteBarang = async (id: number) => {
   gap: 0.75rem;
 }
 
+/* Search and Filter */
+.search-filter-container {
+  display: flex;
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.search-input {
+  flex: 1;
+  padding: 0.75rem 1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  background: white;
+  transition: all 0.3s;
+}
+
+.search-input:focus {
+  outline: none;
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+}
+
+.filter-select {
+  padding: 0.75rem 1rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  font-size: 0.95rem;
+  background: white;
+  min-width: 130px;
+  transition: all 0.3s;
+}
+
+.filter-select:focus {
+  outline: none;
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+}
+
+/* Mobile Compact List */
+.mobile-list-container {
+  display: block;
+}
+
+.compact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.list-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  background: rgba(255, 255, 255, 0.95);
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+  transition: all 0.3s;
+}
+
+.list-item:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.08);
+}
+
+.item-info {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.item-index {
+  color: #64748b;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.item-details {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.item-name {
+  font-weight: 700;
+  color: #1e293b;
+  font-size: 0.95rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.item-sub {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.badge-small {
+  padding: 0.1rem 0.4rem;
+  font-size: 0.7rem;
+  border-radius: 6px;
+}
+
+.item-price {
+  font-weight: 600;
+  color: #475569;
+}
+
+.item-stok {
+  background: #f1f5f9;
+  padding: 0.1rem 0.4rem;
+  border-radius: 6px;
+  font-weight: 500;
+}
+
+.item-actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-left: 0.75rem;
+}
+
+.btn-action-icon {
+  background: white;
+  border: 1px solid #e2e8f0;
+  font-size: 1rem;
+  width: 36px;
+  height: 36px;
+  cursor: pointer;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
+}
+
+.btn-action-icon.edit:hover {
+  background: #f0fdf4;
+  border-color: #86efac;
+  transform: scale(1.05);
+}
+
+.btn-action-icon.delete:hover {
+  background: #fef2f2;
+  border-color: #fca5a5;
+  transform: scale(1.05);
+}
+
 /* Responsive Breakpoints */
 @media (max-width: 768px) {
   .header {
@@ -572,18 +740,8 @@ const deleteBarang = async (id: number) => {
     display: none;
   }
 
-  .cards-container.hide-cards {
-    display: grid;
-  }
-
-  .card-actions {
-    flex-direction: column;
-  }
-
-  .btn-edit,
-  .btn-delete {
-    width: 100%;
-    flex: none;
+  .mobile-list-container.hide-cards {
+    display: block;
   }
 }
 
@@ -607,18 +765,8 @@ const deleteBarang = async (id: number) => {
     display: block;
   }
 
-  .cards-container.hide-cards {
+  .mobile-list-container.hide-cards {
     display: none;
-  }
-
-  .card-actions {
-    flex-direction: row;
-  }
-
-  .btn-edit,
-  .btn-delete {
-    width: auto;
-    flex: none;
   }
 }
 </style>
