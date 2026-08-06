@@ -3,6 +3,7 @@ import { onMounted, computed } from 'vue'
 import { useResepStore } from '../stores/resep'
 import { useBarangStore } from '../stores/barang'
 import { usePenjualanStore } from '../stores/penjualan'
+import { getDB } from '../database/MobileDB'
 
 const resepStore = useResepStore()
 const barangStore = useBarangStore()
@@ -139,19 +140,103 @@ const backupDatabase = () => {
   alert('Backup database berhasil dibuat!')
 }
 
-const restoreDatabase = (event: Event) => {
+const restoreDatabase = async (event: Event) => {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!file) return
 
   const reader = new FileReader()
-  reader.onload = (e) => {
+  reader.onload = async (e) => {
     try {
       const backup = JSON.parse(e.target?.result as string)
-      localStorage.setItem('resep', JSON.stringify(backup.resep))
-      localStorage.setItem('barang', JSON.stringify(backup.barang))
-      if (backup.penjualan) {
-        localStorage.setItem('penjualan', JSON.stringify(backup.penjualan))
+      const db = getDB()
+
+      await db.run('DELETE FROM bahan_resep')
+      await db.run('DELETE FROM penjualan')
+      await db.run('DELETE FROM resep')
+      await db.run('DELETE FROM barang')
+
+      if (Array.isArray(backup.barang)) {
+        for (const item of backup.barang) {
+          await db.run(`
+            INSERT INTO barang (id, nama, harga, stok, satuan, deskripsi, jenis, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `, [
+            item.id || null,
+            item.nama,
+            item.harga,
+            item.stok,
+            item.satuan,
+            item.deskripsi || '',
+            item.jenis || 'bahan',
+            item.createdAt || new Date().toISOString(),
+            item.updatedAt || new Date().toISOString()
+          ])
+        }
       }
+
+      if (Array.isArray(backup.resep)) {
+        for (const item of backup.resep) {
+          await db.run(`
+            INSERT INTO resep (id, nama, deskripsi, porsi, waktuBuat, totalHarga, hargaPerPorsi, overhead, penyusutan, hargaJual, keuntungan, hpp, catatan, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `, [
+            item.id || null,
+            item.nama,
+            item.deskripsi || '',
+            item.porsi || 1,
+            item.waktuBuat || 0,
+            item.totalHarga || 0,
+            item.hargaPerPorsi || 0,
+            item.overhead || 0,
+            item.penyusutan || 0,
+            item.hargaJual || 0,
+            item.keuntungan || 0,
+            item.hpp || 0,
+            item.catatan || '',
+            item.createdAt || new Date().toISOString(),
+            item.updatedAt || new Date().toISOString()
+          ])
+
+          if (Array.isArray(item.bahan)) {
+            for (const bahan of item.bahan) {
+              await db.run(`
+                INSERT INTO bahan_resep (resep_id, barang_id, namaBarang, jumlah, satuan, hargaSatuan, subtotal, jenis)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+              `, [
+                item.id || null,
+                bahan.barangId,
+                bahan.namaBarang,
+                bahan.jumlah,
+                bahan.satuan,
+                bahan.hargaSatuan,
+                bahan.subtotal,
+                bahan.jenis || 'bahan'
+              ])
+            }
+          }
+        }
+      }
+
+      if (Array.isArray(backup.penjualan)) {
+        for (const item of backup.penjualan) {
+          await db.run(`
+            INSERT INTO penjualan (id, resep_id, nama_resep, jumlah, harga_jual, total_harga, hpp, total_hpp, keuntungan, tanggal)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `, [
+            item.id || null,
+            item.resepId,
+            item.namaResep,
+            item.jumlah,
+            item.hargaJual,
+            item.totalHarga,
+            item.hpp,
+            item.totalHpp,
+            item.keuntungan,
+            item.tanggal || new Date().toISOString()
+          ])
+        }
+      }
+
       alert('Database berhasil di-restore!')
       location.reload()
     } catch (err) {

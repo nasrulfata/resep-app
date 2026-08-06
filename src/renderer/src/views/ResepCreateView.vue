@@ -29,6 +29,9 @@ const form = ref<Resep>({
   catatan: ''
 })
 
+const overheadPercent = ref(20)
+const penyusutanPercent = ref(10)
+
 const selectedBahanId = ref<number | null>(null)
 const bahanJumlah = ref<number | null>(null)
 
@@ -42,6 +45,15 @@ onMounted(async () => {
     const existing = resepStore.getResepById(recipeId.value)
     if (existing) {
       form.value = JSON.parse(JSON.stringify(existing))
+
+      const totalBahanValue = (existing.bahan || [])
+        .filter(b => b.jenis !== 'kemasan')
+        .reduce((sum, b) => sum + b.subtotal, 0)
+
+      if (totalBahanValue > 0) {
+        overheadPercent.value = existing.overhead ? Math.round((existing.overhead / totalBahanValue) * 100) : 20
+        penyusutanPercent.value = existing.penyusutan ? Math.round((existing.penyusutan / totalBahanValue) * 100) : 10
+      }
     }
   }
 })
@@ -119,11 +131,11 @@ const totalKemasan = computed(() => {
 })
 
 const overhead = computed(() => {
-  return totalBahan.value * 0.20
+  return totalBahan.value * overheadPercent.value / 100
 })
 
 const penyusutan = computed(() => {
-  return totalBahan.value * 0.10
+  return totalBahan.value * penyusutanPercent.value / 100
 })
 
 const hppTotal = computed(() => {
@@ -297,11 +309,23 @@ const saveResep = async () => {
             <span class="value">Rp {{ totalBahan.toLocaleString('id-ID') }}</span>
           </div>
           <div class="summary-item">
-            <span class="label">Overhead (20%):</span>
+            <span class="label">Persentase Overhead (%):</span>
+            <span class="value">
+              <input v-model.number="overheadPercent" type="number" min="0" max="100" />
+            </span>
+          </div>
+          <div class="summary-item">
+            <span class="label">Persentase Penyusutan (%):</span>
+            <span class="value">
+              <input v-model.number="penyusutanPercent" type="number" min="0" max="100" />
+            </span>
+          </div>
+          <div class="summary-item">
+            <span class="label">Overhead:</span>
             <span class="value">Rp {{ overhead.toLocaleString('id-ID') }}</span>
           </div>
           <div class="summary-item">
-            <span class="label">Penyusutan Alat (10%):</span>
+            <span class="label">Penyusutan Alat:</span>
             <span class="value">Rp {{ penyusutan.toLocaleString('id-ID') }}</span>
           </div>
           <div class="summary-item">

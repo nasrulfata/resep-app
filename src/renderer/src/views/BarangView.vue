@@ -10,6 +10,7 @@ const editingId = ref<number | null>(null)
 
 const searchQuery = ref('')
 const filterJenis = ref('')
+const sortOrder = ref<'asc' | 'desc'>('asc')
 
 const form = ref<Barang>({
   nama: '',
@@ -25,11 +26,19 @@ onMounted(() => {
 })
 
 const filteredBarang = computed(() => {
-  return barangStore.items.filter(b => {
+  const filtered = barangStore.items.filter(b => {
     const matchSearch = b.nama.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
                         (b.deskripsi && b.deskripsi.toLowerCase().includes(searchQuery.value.toLowerCase()))
     const matchJenis = !filterJenis.value || b.jenis === filterJenis.value
     return matchSearch && matchJenis
+  })
+
+  return filtered.sort((a, b) => {
+    const nameA = a.nama.toLowerCase()
+    const nameB = b.nama.toLowerCase()
+    if (nameA < nameB) return sortOrder.value === 'asc' ? -1 : 1
+    if (nameA > nameB) return sortOrder.value === 'asc' ? 1 : -1
+    return 0
   })
 })
 
@@ -96,6 +105,10 @@ const deleteBarang = async (id: number) => {
         <option value="">Semua Jenis</option>
         <option value="bahan">🍳 Bahan Baku</option>
         <option value="kemasan">📦 Kemasan</option>
+      </select>
+      <select v-model="sortOrder" class="filter-select">
+        <option value="asc">Urutkan A-Z</option>
+        <option value="desc">Urutkan Z-A</option>
       </select>
     </div>
 
