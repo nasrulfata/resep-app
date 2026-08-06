@@ -4,6 +4,9 @@ import { useResepStore } from '../stores/resep'
 import { useBarangStore } from '../stores/barang'
 import { usePenjualanStore } from '../stores/penjualan'
 import { getDB } from '../database/MobileDB'
+import { Capacitor } from '@capacitor/core'
+import { Filesystem, Directory } from '@capacitor/filesystem'
+import { Share } from '@capacitor/share'
 
 const resepStore = useResepStore()
 const barangStore = useBarangStore()
@@ -118,7 +121,7 @@ const downloadCSV = (csv: string, filename: string) => {
   document.body.removeChild(link)
 }
 
-const backupDatabase = () => {
+const backupDatabase = async () => {
   const backup = {
     timestamp: new Date().toISOString(),
     resep: resepStore.items,
@@ -127,6 +130,41 @@ const backupDatabase = () => {
   }
 
   const json = JSON.stringify(backup, null, 2)
+
+  // If running on a native device with Capacitor, write file to filesystem and share
+  try {
+    const platform = Capacitor.getPlatform()
+    const filename = `backup-${new Date().toISOString().split('T')[0]}.json`
+
+    if (platform !== 'web') {
+      // write to External (Android) / Documents fallback
+      await Filesystem.writeFile({
+        path: filename,
+        data: json,
+        directory: Directory.External
+      })
+
+      // attempt to open native share dialog
+      try {
+        await Share.share({
+          title: 'Backup Database',
+          text: 'Backup database file',
+          url: undefined,
+          dialogTitle: 'Bagikan backup database'
+        })
+      } catch (shareErr) {
+        // sharing may fail on some devices; still inform user where file is saved
+      }
+
+      alert('Backup tersimpan di penyimpanan perangkat (Documents) sebagai: ' + filename)
+      return
+    }
+  } catch (err) {
+    // if Capacitor or plugins not available, fallback to web download
+    console.warn('Capacitor backup fallback:', err)
+  }
+
+  // Web / Electron fallback: create blob download
   const blob = new Blob([json], { type: 'application/json;charset=utf-8;' })
   const link = document.createElement('a')
   const url = URL.createObjectURL(blob)
