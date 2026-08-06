@@ -137,11 +137,27 @@ const backupDatabase = async () => {
     const filename = `backup-${new Date().toISOString().split('T')[0]}.json`
 
     if (platform !== 'web') {
-      // write to External (Android) / Documents fallback
+      // Prefer External but request permissions when available.
+      // If permissions are not granted, fallback to Documents (app-scoped storage).
+      let writeDir = Directory.External
+      try {
+        const anyFs: any = Filesystem
+        if (typeof anyFs.requestPermissions === 'function') {
+          const perms = await anyFs.requestPermissions()
+          // some Capacitor implementations return { publicStorage: 'granted' }
+          if (perms && perms.publicStorage !== 'granted') {
+            writeDir = Directory.Documents
+          }
+        }
+      } catch (permErr) {
+        // if requesting permissions fails, fallback to Documents to ensure save works
+        writeDir = Directory.Documents
+      }
+
       await Filesystem.writeFile({
         path: filename,
         data: json,
-        directory: Directory.External
+        directory: writeDir
       })
 
       // attempt to open native share dialog
