@@ -146,7 +146,18 @@ const backupDatabase = async () => {
           const perms = await anyFs.requestPermissions()
           // some Capacitor implementations return { publicStorage: 'granted' }
           if (perms && perms.publicStorage !== 'granted') {
-            writeDir = Directory.Documents
+            // If Android and permission denied, try again and inform user.
+            if (platform === 'android') {
+              // try one more time to request permissions
+              const perms2 = await anyFs.requestPermissions()
+              if (!(perms2 && perms2.publicStorage === 'granted')) {
+                // still denied — fallback to Documents and inform user
+                writeDir = Directory.Documents
+                alert('Aplikasi tidak mendapatkan izin penyimpanan publik. Backup akan disimpan di folder aplikasi (Documents). Untuk menyimpan di penyimpanan bersama, izinkan izin Storage di pengaturan aplikasi.')
+              }
+            } else {
+              writeDir = Directory.Documents
+            }
           }
         }
       } catch (permErr) {
