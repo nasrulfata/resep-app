@@ -3,6 +3,7 @@ import { registerBarangIPC } from './barang'
 import { registerResepIPC } from './resep'
 import { registerProfilIPC } from './profil'
 import { registerPenjualanIPC } from './penjualan'
+import { registerDatabaseIPC } from './database'
 
 export function registerIPC() {
   registerAuthIPC()
@@ -10,4 +11,5 @@ export function registerIPC() {
   registerResepIPC()
   registerProfilIPC()
   registerPenjualanIPC()
+  registerDatabaseIPC()
 }

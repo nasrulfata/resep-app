@@ -38,6 +38,9 @@ const bahanJumlah = ref<number | null>(null)
 const selectedKemasanId = ref<number | null>(null)
 const kemasanJumlah = ref<number | null>(null)
 
+const overheadPersen = ref(20)
+const penyusutanPersen = ref(10)
+
 onMounted(async () => {
   await barangStore.fetchBarang()
   if (isEditMode.value) {
@@ -58,12 +61,17 @@ onMounted(async () => {
   }
 })
 
+const bahanSearchQuery = ref('')
+const kemasanSearchQuery = ref('')
+
 const bahanOptions = computed(() => {
-  return barangStore.items.filter(b => !b.jenis || b.jenis === 'bahan')
+  const query = bahanSearchQuery.value.toLowerCase()
+  return barangStore.items.filter(b => (!b.jenis || b.jenis === 'bahan') && b.nama.toLowerCase().includes(query))
 })
 
 const kemasanOptions = computed(() => {
-  return barangStore.items.filter(b => b.jenis === 'kemasan')
+  const query = kemasanSearchQuery.value.toLowerCase()
+  return barangStore.items.filter(b => b.jenis === 'kemasan' && b.nama.toLowerCase().includes(query))
 })
 
 const addBahan = () => {
@@ -204,6 +212,16 @@ const saveResep = async () => {
             <input v-model.number="form.waktuBuat" type="number" min="0" />
           </div>
         </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label>Overhead (%)</label>
+            <input v-model.number="overheadPersen" type="number" min="0" placeholder="Default: 20" />
+          </div>
+          <div class="form-group">
+            <label>Penyusutan Alat (%)</label>
+            <input v-model.number="penyusutanPersen" type="number" min="0" placeholder="Default: 10" />
+          </div>
+        </div>
         <div class="form-group">
           <label>Deskripsi / Langkah Pembuatan</label>
           <textarea v-model="form.deskripsi" placeholder="Deskripsi cara membuat..." rows="3"></textarea>
@@ -217,6 +235,9 @@ const saveResep = async () => {
       <!-- Section 2: Bahan Baku -->
       <div class="form-section">
         <h2>1. Bahan Baku (Bahan yang Digunakan)</h2>
+        <div class="search-input-wrapper">
+          <input v-model="bahanSearchQuery" type="text" placeholder="🔍 Cari nama bahan..." class="search-input-mini" />
+        </div>
         <div class="bahan-input">
           <select v-model.number="selectedBahanId">
             <option :value="null">Pilih Bahan Baku...</option>
@@ -260,6 +281,9 @@ const saveResep = async () => {
       <!-- Section 3: Kemasan / Packaging -->
       <div class="form-section">
         <h2>2. Kemasan / Packaging</h2>
+        <div class="search-input-wrapper">
+          <input v-model="kemasanSearchQuery" type="text" placeholder="🔍 Cari nama kemasan..." class="search-input-mini" />
+        </div>
         <div class="bahan-input">
           <select v-model.number="selectedKemasanId">
             <option :value="null">Pilih Kemasan...</option>
@@ -745,5 +769,24 @@ h2 {
   .actions .btn {
     width: 100%;
   }
+}
+
+.search-input-wrapper {
+  margin-bottom: 0.5rem;
+}
+.search-input-mini {
+  width: 100%;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.9rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.375rem;
+  background-color: #f8fafc;
+  transition: all 0.2s ease;
+}
+.search-input-mini:focus {
+  outline: none;
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+  background-color: #fff;
 }
 </style>

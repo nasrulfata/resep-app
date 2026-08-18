@@ -26,6 +26,9 @@ const api = {
   penjualan: {
     getAll: () => ipcRenderer.invoke('penjualan:getAll'),
     create: (data: any) => ipcRenderer.invoke('penjualan:create', data)
+  },
+  database: {
+    restore: (backup: any) => ipcRenderer.invoke('database:restore', backup)
   }
 }
 

@@ -10,7 +10,7 @@ const editingId = ref<number | null>(null)
 
 const searchQuery = ref('')
 const filterJenis = ref('')
-const sortOrder = ref<'asc' | 'desc'>('asc')
+const sortBy = ref('nama-asc')
 
 const form = ref<Barang>({
   nama: '',
@@ -26,18 +26,27 @@ onMounted(() => {
 })
 
 const filteredBarang = computed(() => {
-  const filtered = barangStore.items.filter(b => {
+  const result = barangStore.items.filter(b => {
     const matchSearch = b.nama.toLowerCase().includes(searchQuery.value.toLowerCase()) ||
                         (b.deskripsi && b.deskripsi.toLowerCase().includes(searchQuery.value.toLowerCase()))
     const matchJenis = !filterJenis.value || b.jenis === filterJenis.value
     return matchSearch && matchJenis
   })
 
-  return filtered.sort((a, b) => {
-    const nameA = a.nama.toLowerCase()
-    const nameB = b.nama.toLowerCase()
-    if (nameA < nameB) return sortOrder.value === 'asc' ? -1 : 1
-    if (nameA > nameB) return sortOrder.value === 'asc' ? 1 : -1
+  return result.sort((a, b) => {
+    if (sortBy.value === 'nama-asc') {
+      return a.nama.localeCompare(b.nama)
+    } else if (sortBy.value === 'nama-desc') {
+      return b.nama.localeCompare(a.nama)
+    } else if (sortBy.value === 'harga-asc') {
+      return a.harga - b.harga
+    } else if (sortBy.value === 'harga-desc') {
+      return b.harga - a.harga
+    } else if (sortBy.value === 'stok-asc') {
+      return a.stok - b.stok
+    } else if (sortBy.value === 'stok-desc') {
+      return b.stok - a.stok
+    }
     return 0
   })
 })
@@ -106,9 +115,13 @@ const deleteBarang = async (id: number) => {
         <option value="bahan">🍳 Bahan Baku</option>
         <option value="kemasan">📦 Kemasan</option>
       </select>
-      <select v-model="sortOrder" class="filter-select">
-        <option value="asc">Urutkan A-Z</option>
-        <option value="desc">Urutkan Z-A</option>
+      <select v-model="sortBy" class="filter-select">
+        <option value="nama-asc">🔤 Nama (A-Z)</option>
+        <option value="nama-desc">🔤 Nama (Z-A)</option>
+        <option value="harga-asc">💵 Harga Terendah</option>
+        <option value="harga-desc">💵 Harga Tertinggi</option>
+        <option value="stok-desc">📦 Stok Terbanyak</option>
+        <option value="stok-asc">📦 Stok Tersedikit</option>
       </select>
     </div>
 

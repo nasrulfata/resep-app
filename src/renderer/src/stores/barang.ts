@@ -98,11 +98,67 @@ export const useBarangStore = defineStore('barang', {
           updatedBarang = res.data
         } else {
           const db = getDB()
+          
+          const oldTotals = new Map<number, number>()
+          if (barang.harga !== undefined) {
+            const affectedResep = await db.query('SELECT DISTINCT resep_id FROM bahan_resep WHERE barang_id = ?', [id])
+            const rows = affectedResep.values as { resep_id: number }[] || []
+            for (const row of rows) {
+              const bahanListRes = await db.query('SELECT * FROM bahan_resep WHERE resep_id = ?', [row.resep_id])
+              const bahanList = bahanListRes.values || []
+              const oldTotalBahan = bahanList
+                .filter((b: any) => b.jenis !== 'kemasan')
+                .reduce((sum: number, b: any) => sum + b.subtotal, 0)
+              oldTotals.set(row.resep_id, oldTotalBahan)
+            }
+          }
+
           await db.run(`
             UPDATE barang
             SET nama = ?, harga = ?, stok = ?, satuan = ?, deskripsi = ?, jenis = ?, updated_at = CURRENT_TIMESTAMP
             WHERE id = ?
           `, [barang.nama, barang.harga, barang.stok, barang.satuan, barang.deskripsi, barang.jenis || 'bahan', id])
+          
+          if (barang.harga !== undefined) {
+            const newHarga = barang.harga
+            await db.run(`
+              UPDATE bahan_resep
+              SET hargaSatuan = ?, subtotal = jumlah * ?
+              WHERE barang_id = ?
+            `, [newHarga, newHarga, id])
+            
+            for (const [resepId, oldTotalBahan] of oldTotals.entries()) {
+              const resepRes = await db.query('SELECT * FROM resep WHERE id = ?', [resepId])
+              const resep = resepRes.values?.[0]
+              if (!resep) continue
+              
+              const bahanListRes = await db.query('SELECT * FROM bahan_resep WHERE resep_id = ?', [resepId])
+              const bahanList = bahanListRes.values || []
+              
+              const newTotalBahan = bahanList
+                .filter((b: any) => b.jenis !== 'kemasan')
+                .reduce((sum: number, b: any) => sum + b.subtotal, 0)
+                
+              const newTotalKemasan = bahanList
+                .filter((b: any) => b.jenis === 'kemasan')
+                .reduce((sum: number, b: any) => sum + b.subtotal, 0)
+                
+              const overheadPersen = oldTotalBahan > 0 ? ((resep.overhead || 0) / oldTotalBahan) : 0.20
+              const penyusutanPersen = oldTotalBahan > 0 ? ((resep.penyusutan || 0) / oldTotalBahan) : 0.10
+              
+              const newOverhead = newTotalBahan * overheadPersen
+              const newPenyusutan = newTotalBahan * penyusutanPersen
+              const newHpp = newTotalBahan + newOverhead + newPenyusutan + newTotalKemasan
+              const newHargaPerPorsi = resep.porsi > 0 ? newHpp / resep.porsi : 0
+              const newKeuntungan = newHargaPerPorsi > 0 ? (((resep.hargaJual || 0) - newHargaPerPorsi) / newHargaPerPorsi) * 100 : 0
+              
+              await db.run(`
+                UPDATE resep
+                SET overhead = ?, penyusutan = ?, hpp = ?, totalHarga = ?, hargaPerPorsi = ?, keuntungan = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE id = ?
+              `, [newOverhead, newPenyusutan, newHpp, newHpp, newHargaPerPorsi, newKeuntungan, resepId])
+            }
+          }
           
           const updated = await db.query('SELECT * FROM barang WHERE id = ?', [id])
           updatedBarang = updated.values![0] as Barang

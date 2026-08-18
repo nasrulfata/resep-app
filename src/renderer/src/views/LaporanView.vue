@@ -7,7 +7,6 @@ import { getDB } from '../database/MobileDB'
 import { Capacitor } from '@capacitor/core'
 import { Filesystem, Directory } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
-
 const resepStore = useResepStore()
 const barangStore = useBarangStore()
 const penjualanStore = usePenjualanStore()
@@ -213,95 +212,106 @@ const restoreDatabase = async (event: Event) => {
   reader.onload = async (e) => {
     try {
       const backup = JSON.parse(e.target?.result as string)
-      const db = getDB()
-
-      await db.run('DELETE FROM bahan_resep')
-      await db.run('DELETE FROM penjualan')
-      await db.run('DELETE FROM resep')
-      await db.run('DELETE FROM barang')
-
-      if (Array.isArray(backup.barang)) {
-        for (const item of backup.barang) {
-          await db.run(`
-            INSERT INTO barang (id, nama, harga, stok, satuan, deskripsi, jenis, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `, [
-            item.id || null,
-            item.nama,
-            item.harga,
-            item.stok,
-            item.satuan,
-            item.deskripsi || '',
-            item.jenis || 'bahan',
-            item.createdAt || new Date().toISOString(),
-            item.updatedAt || new Date().toISOString()
-          ])
+      const api = (window as any).api
+      if (api?.database?.restore) {
+        // Desktop / Electron
+        const res = await api.database.restore(backup)
+        if (!res.success) throw new Error(res.message)
+      } else {
+        // Mobile / Capacitor
+        const db = getDB()
+        
+        // Delete all existing data
+        await db.run('DELETE FROM penjualan')
+        await db.run('DELETE FROM bahan_resep')
+        await db.run('DELETE FROM resep')
+        await db.run('DELETE FROM barang')
+        
+        // Insert barang
+        if (Array.isArray(backup.barang)) {
+          for (const item of backup.barang) {
+            await db.run(`
+              INSERT INTO barang (id, nama, harga, stok, satuan, deskripsi, jenis, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `, [
+              item.id,
+              item.nama,
+              item.harga || 0,
+              item.stok || 0,
+              item.satuan,
+              item.deskripsi,
+              item.jenis || 'bahan',
+              item.created_at || new Date().toISOString(),
+              item.updated_at || new Date().toISOString()
+            ])
+          }
         }
-      }
-
-      if (Array.isArray(backup.resep)) {
-        for (const item of backup.resep) {
-          await db.run(`
-            INSERT INTO resep (id, nama, deskripsi, porsi, waktuBuat, totalHarga, hargaPerPorsi, overhead, penyusutan, hargaJual, keuntungan, hpp, catatan, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `, [
-            item.id || null,
-            item.nama,
-            item.deskripsi || '',
-            item.porsi || 1,
-            item.waktuBuat || 0,
-            item.totalHarga || 0,
-            item.hargaPerPorsi || 0,
-            item.overhead || 0,
-            item.penyusutan || 0,
-            item.hargaJual || 0,
-            item.keuntungan || 0,
-            item.hpp || 0,
-            item.catatan || '',
-            item.createdAt || new Date().toISOString(),
-            item.updatedAt || new Date().toISOString()
-          ])
-
-          if (Array.isArray(item.bahan)) {
-            for (const bahan of item.bahan) {
-              await db.run(`
-                INSERT INTO bahan_resep (resep_id, barang_id, namaBarang, jumlah, satuan, hargaSatuan, subtotal, jenis)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-              `, [
-                item.id || null,
-                bahan.barangId,
-                bahan.namaBarang,
-                bahan.jumlah,
-                bahan.satuan,
-                bahan.hargaSatuan,
-                bahan.subtotal,
-                bahan.jenis || 'bahan'
-              ])
+        
+        // Insert resep
+        if (Array.isArray(backup.resep)) {
+          for (const item of backup.resep) {
+            await db.run(`
+              INSERT INTO resep (id, nama, deskripsi, porsi, waktuBuat, totalHarga, hargaPerPorsi, overhead, penyusutan, hargaJual, keuntungan, hpp, catatan, created_at, updated_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `, [
+              item.id,
+              item.nama,
+              item.deskripsi,
+              item.porsi || 1,
+              item.waktuBuat || 0,
+              item.totalHarga || 0,
+              item.hargaPerPorsi || 0,
+              item.overhead || 0,
+              item.penyusutan || 0,
+              item.hargaJual || 0,
+              item.keuntungan || 0,
+              item.hpp || 0,
+              item.catatan,
+              item.created_at || new Date().toISOString(),
+              item.updated_at || new Date().toISOString()
+            ])
+            
+            if (Array.isArray(item.bahan)) {
+              for (const bahan of item.bahan) {
+                await db.run(`
+                  INSERT INTO bahan_resep (resep_id, barang_id, namaBarang, jumlah, satuan, hargaSatuan, subtotal, jenis)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                `, [
+                  item.id,
+                  bahan.barangId || bahan.barang_id,
+                  bahan.namaBarang,
+                  bahan.jumlah || 0,
+                  bahan.satuan,
+                  bahan.hargaSatuan || 0,
+                  bahan.subtotal || 0,
+                  bahan.jenis || 'bahan'
+                ])
+              }
             }
           }
         }
-      }
-
-      if (Array.isArray(backup.penjualan)) {
-        for (const item of backup.penjualan) {
-          await db.run(`
-            INSERT INTO penjualan (id, resep_id, nama_resep, jumlah, harga_jual, total_harga, hpp, total_hpp, keuntungan, tanggal)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-          `, [
-            item.id || null,
-            item.resepId,
-            item.namaResep,
-            item.jumlah,
-            item.hargaJual,
-            item.totalHarga,
-            item.hpp,
-            item.totalHpp,
-            item.keuntungan,
-            item.tanggal || new Date().toISOString()
-          ])
+        
+        // Insert penjualan
+        if (Array.isArray(backup.penjualan)) {
+          for (const item of backup.penjualan) {
+            await db.run(`
+              INSERT INTO penjualan (id, resep_id, nama_resep, jumlah, harga_jual, total_harga, hpp, total_hpp, keuntungan, tanggal)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `, [
+              item.id,
+              item.resep_id || item.resepId,
+              item.nama_resep || item.namaResep,
+              item.jumlah || 1,
+              item.harga_jual || item.hargaJual || 0,
+              item.total_harga || item.totalHarga || 0,
+              item.hpp || 0,
+              item.total_hpp || item.totalHpp || 0,
+              item.keuntungan || 0,
+              item.tanggal || new Date().toISOString()
+            ])
+          }
         }
       }
-
       alert('Database berhasil di-restore!')
       location.reload()
     } catch (err) {
