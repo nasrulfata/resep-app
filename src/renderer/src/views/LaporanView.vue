@@ -5,7 +5,7 @@ import { useBarangStore } from '../stores/barang'
 import { usePenjualanStore } from '../stores/penjualan'
 import { getDB } from '../database/MobileDB'
 import { Capacitor } from '@capacitor/core'
-import { Filesystem, Directory } from '@capacitor/filesystem'
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 const resepStore = useResepStore()
 const barangStore = useBarangStore()
@@ -163,26 +163,26 @@ const backupDatabase = async () => {
         // if requesting permissions fails, fallback to Documents to ensure save works
         writeDir = Directory.Documents
       }
-
-      await Filesystem.writeFile({
+      const writeResult = await Filesystem.writeFile({
         path: filename,
         data: json,
-        directory: writeDir
+        directory: writeDir,
+        encoding: Encoding.UTF8
       })
 
-      // attempt to open native share dialog
+      // attempt to open native share dialog with the written file URI
       try {
         await Share.share({
           title: 'Backup Database',
-          text: 'Backup database file',
-          url: undefined,
+          text: 'Backup database file: ' + filename,
+          url: writeResult.uri,
           dialogTitle: 'Bagikan backup database'
         })
       } catch (shareErr) {
-        // sharing may fail on some devices; still inform user where file is saved
+        // sharing may fail on some devices
       }
 
-      alert('Backup tersimpan di penyimpanan perangkat (Documents) sebagai: ' + filename)
+      alert('Backup berhasil dibuat! File tersimpan di: ' + writeResult.uri)
       return
     }
   } catch (err) {
