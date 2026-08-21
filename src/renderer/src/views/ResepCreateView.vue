@@ -159,6 +159,11 @@ const keuntunganPersen = computed(() => {
   return ((form.value.hargaJual - hppPerPorsi.value) / hppPerPorsi.value) * 100
 })
 
+const keuntunganRupiah = computed(() => {
+  if (hppPerPorsi.value <= 0 || !form.value.hargaJual) return 0
+  return Math.round(form.value.hargaJual - hppPerPorsi.value)
+})
+
 const saveResep = async () => {
   if (!form.value.nama || form.value.bahan.length === 0) {
     alert('Nama resep dan minimal 1 item (bahan/kemasan) harus diisi')
@@ -374,7 +379,7 @@ const saveResep = async () => {
           <div class="pricing-result">
             <span class="label">Estimasi Keuntungan:</span>
             <span :class="['profit-badge', keuntunganPersen >= 0 ? 'profit-positive' : 'profit-negative']">
-              {{ keuntunganPersen >= 0 ? '+' : '' }}{{ keuntunganPersen.toFixed(1) }}%
+              {{ keuntunganPersen >= 0 ? '+' : '' }}{{ keuntunganPersen.toFixed(1) }}% (Rp {{ keuntunganRupiah.toLocaleString('id-ID') }} / pcs)
             </span>
           </div>
         </div>

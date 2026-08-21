@@ -108,7 +108,49 @@ const exportBarangAsCSV = () => {
   downloadCSV(csv, 'barang-laporan.csv')
 }
 
-const downloadCSV = (csv: string, filename: string) => {
+const downloadCSV = async (csv: string, filename: string) => {
+  try {
+    const platform = Capacitor.getPlatform()
+    if (platform !== 'web') {
+      let writeDir = Directory.Documents
+      
+      try {
+        const anyFs: any = Filesystem
+        if (typeof anyFs.requestPermissions === 'function') {
+          const perms = await anyFs.requestPermissions()
+          if (perms && perms.publicStorage === 'granted') {
+            writeDir = Directory.External
+          }
+        }
+      } catch (permErr) {
+        // fallback
+      }
+
+      const writeResult = await Filesystem.writeFile({
+        path: filename,
+        data: csv,
+        directory: writeDir,
+        encoding: Encoding.UTF8
+      })
+
+      try {
+        await Share.share({
+          title: 'Export CSV',
+          text: 'Laporan CSV file: ' + filename,
+          url: writeResult.uri,
+          dialogTitle: 'Bagikan file CSV'
+        })
+      } catch (shareErr) {
+        // ignore
+      }
+
+      alert('File CSV berhasil dibuat! Tersimpan di: ' + writeResult.uri)
+      return
+    }
+  } catch (err) {
+    console.warn('Capacitor CSV download fallback:', err)
+  }
+
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
   const link = document.createElement('a')
   const url = URL.createObjectURL(blob)

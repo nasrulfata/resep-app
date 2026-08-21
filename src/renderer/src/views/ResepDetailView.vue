@@ -156,7 +156,7 @@ const submitPenjualan = async () => {
             <div class="info-row highlight-profit">
               <span class="label">Keuntungan:</span>
               <span :class="['profit-badge', (resep.keuntungan || 0) >= 0 ? 'profit-positive' : 'profit-negative']">
-                {{ (resep.keuntungan || 0) >= 0 ? '+' : '' }}{{ (resep.keuntungan || 0).toFixed(1) }}%
+                {{ (resep.keuntungan || 0) >= 0 ? '+' : '' }}{{ (resep.keuntungan || 0).toFixed(1) }}% (Rp {{ Math.max(0, Math.round((resep.hargaJual || 0) - (resep.hargaPerPorsi || 0))).toLocaleString('id-ID') }} / pcs)
               </span>
             </div>
           </div>
