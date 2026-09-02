@@ -151,6 +151,30 @@ const runMigrations = async (database: SQLiteDBConnection) => {
       tanggal TEXT DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY(resep_id) REFERENCES resep(id)
     );
+
+    CREATE TABLE IF NOT EXISTS pesanan (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nama_pemesan TEXT NOT NULL,
+      no_telp TEXT,
+      resep_id INTEGER NOT NULL,
+      nama_resep TEXT NOT NULL,
+      jumlah INTEGER NOT NULL DEFAULT 1,
+      harga_satuan REAL NOT NULL,
+      total_harga REAL NOT NULL,
+      hpp REAL NOT NULL,
+      total_hpp REAL NOT NULL,
+      keuntungan REAL NOT NULL,
+      tanggal_pesanan TEXT NOT NULL,
+      tanggal_kirim TEXT NOT NULL,
+      waktu_kirim TEXT,
+      status_produksi TEXT DEFAULT 'menunggu',
+      status_pengiriman TEXT DEFAULT 'belum_dikirim',
+      status_pembayaran TEXT DEFAULT 'belum_lunas',
+      catatan TEXT,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(resep_id) REFERENCES resep(id)
+    );
   `;
   await database.execute(query);
 

@@ -3,6 +3,7 @@ import { onMounted, computed } from 'vue'
 import { useResepStore } from '../stores/resep'
 import { useBarangStore } from '../stores/barang'
 import { usePenjualanStore } from '../stores/penjualan'
+import { usePesananStore } from '../stores/pesanan'
 import { getDB } from '../database/MobileDB'
 import { Capacitor } from '@capacitor/core'
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
@@ -10,11 +11,13 @@ import { Share } from '@capacitor/share'
 const resepStore = useResepStore()
 const barangStore = useBarangStore()
 const penjualanStore = usePenjualanStore()
+const pesananStore = usePesananStore()
 
 onMounted(async () => {
   await resepStore.fetchResep()
   await barangStore.fetchBarang()
   await penjualanStore.fetchPenjualan()
+  await pesananStore.fetchPesanan()
 })
 
 const stats = computed(() => ({
@@ -167,7 +170,8 @@ const backupDatabase = async () => {
     timestamp: new Date().toISOString(),
     resep: resepStore.items,
     barang: barangStore.items,
-    penjualan: penjualanStore.items
+    penjualan: penjualanStore.items,
+    pesanan: pesananStore.items
   }
 
   const json = JSON.stringify(backup, null, 2)
@@ -264,6 +268,7 @@ const restoreDatabase = async (event: Event) => {
         const db = getDB()
         
         // Delete all existing data
+        await db.run('DELETE FROM pesanan')
         await db.run('DELETE FROM penjualan')
         await db.run('DELETE FROM bahan_resep')
         await db.run('DELETE FROM resep')
@@ -350,6 +355,42 @@ const restoreDatabase = async (event: Event) => {
               item.total_hpp || item.totalHpp || 0,
               item.keuntungan || 0,
               item.tanggal || new Date().toISOString()
+            ])
+          }
+        }
+
+        // Insert pesanan
+        if (Array.isArray(backup.pesanan)) {
+          for (const item of backup.pesanan) {
+            await db.run(`
+              INSERT INTO pesanan (
+                id, nama_pemesan, no_telp, resep_id, nama_resep, jumlah, harga_satuan,
+                total_harga, hpp, total_hpp, keuntungan, tanggal_pesanan,
+                tanggal_kirim, waktu_kirim, status_produksi, status_pengiriman,
+                status_pembayaran, catatan, created_at, updated_at
+              )
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            `, [
+              item.id,
+              item.namaPemesan || item.nama_pemesan,
+              item.noTelp || item.no_telp || '',
+              item.resepId || item.resep_id,
+              item.namaResep || item.nama_resep,
+              item.jumlah || 1,
+              item.hargaSatuan || item.harga_satuan || 0,
+              item.totalHarga || item.total_harga || 0,
+              item.hpp || 0,
+              item.totalHpp || item.total_hpp || 0,
+              item.keuntungan || 0,
+              item.tanggalPesanan || item.tanggal_pesanan || new Date().toISOString().split('T')[0],
+              item.tanggalKirim || item.tanggal_kirim || new Date().toISOString().split('T')[0],
+              item.waktuKirim || item.waktu_kirim || '',
+              item.statusProduksi || item.status_produksi || 'menunggu',
+              item.statusPengiriman || item.status_pengiriman || 'belum_dikirim',
+              item.statusPembayaran || item.status_pembayaran || 'belum_lunas',
+              item.catatan || '',
+              item.createdAt || item.created_at || new Date().toISOString(),
+              item.updatedAt || item.updated_at || new Date().toISOString()
             ])
           }
         }

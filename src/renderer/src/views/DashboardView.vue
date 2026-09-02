@@ -2,20 +2,27 @@
 import { useAuthStore } from '../stores/auth'
 import { useResepStore } from '../stores/resep'
 import { useBarangStore } from '../stores/barang'
+import { usePesananStore } from '../stores/pesanan'
 import { computed, onMounted } from 'vue'
 
 const auth = useAuthStore()
 const resepStore = useResepStore()
 const barangStore = useBarangStore()
+const pesananStore = usePesananStore()
 
 onMounted(async () => {
-  await resepStore.fetchResep()
-  await barangStore.fetchBarang()
+  await Promise.all([
+    resepStore.fetchResep(),
+    barangStore.fetchBarang(),
+    pesananStore.fetchPesanan()
+  ])
 })
 
 const stats = computed(() => ({
   totalResep: resepStore.items.length,
   totalBarang: barangStore.items.length,
+  totalPesanan: pesananStore.items.length,
+  pesananPerluPerhatian: pesananStore.pesananPerluPerhatianCount,
   averageHargaResep: resepStore.items.length > 0 
     ? resepStore.items.reduce((sum, r) => sum + r.totalHarga, 0) / resepStore.items.length
     : 0
@@ -26,7 +33,18 @@ const stats = computed(() => ({
   <div class="dashboard">
     <div class="welcome">
       <h1>👋 Selamat Datang, {{ auth.user?.nama }}!</h1>
-      <p>Dashboard Aplikasi Resep</p>
+      <p>Dashboard Aplikasi Resep & Pesanan</p>
+    </div>
+
+    <!-- Reminder Alert for Orders -->
+    <div v-if="stats.pesananPerluPerhatian > 0" class="dashboard-reminder">
+      <div class="reminder-content">
+        <span class="reminder-icon">🔔</span>
+        <div>
+          <strong>Perhatian:</strong> Ada <b>{{ stats.pesananPerluPerhatian }} pesanan</b> yang jatuh tempo besok (H-1) atau hari ini dan belum selesai!
+        </div>
+      </div>
+      <router-link to="/pesanan" class="reminder-btn">Lihat Pesanan ➔</router-link>
     </div>
 
     <div class="stats-grid">
@@ -35,6 +53,16 @@ const stats = computed(() => ({
         <div class="stat-content">
           <div class="stat-label">Total Resep</div>
           <div class="stat-value">{{ stats.totalResep }}</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon">🛒</div>
+        <div class="stat-content">
+          <div class="stat-label">Pesanan Pelanggan</div>
+          <div class="stat-value">{{ stats.totalPesanan }}</div>
+          <div v-if="stats.pesananPerluPerhatian > 0" class="stat-badge-warn">
+            ⚠️ {{ stats.pesananPerluPerhatian }} perlu perhatian
+          </div>
         </div>
       </div>
       <div class="stat-card">
@@ -48,7 +76,7 @@ const stats = computed(() => ({
         <div class="stat-icon">💰</div>
         <div class="stat-content">
           <div class="stat-label">Rata-rata Harga Resep</div>
-          <div class="stat-value">Rp {{ stats.averageHargaResep.toLocaleString('id-ID') }}</div>
+          <div class="stat-value">Rp {{ Math.round(stats.averageHargaResep).toLocaleString('id-ID') }}</div>
         </div>
       </div>
     </div>
@@ -56,6 +84,10 @@ const stats = computed(() => ({
     <div class="quick-actions">
       <h2>⚡ Akses Cepat</h2>
       <div class="action-buttons">
+        <router-link to="/pesanan" class="action-btn">
+          <span class="icon">🛒</span>
+          <span class="text">Kelola Pesanan</span>
+        </router-link>
         <router-link to="/resep/create" class="action-btn">
           <span class="icon">📝</span>
           <span class="text">Buat Resep Baru</span>
@@ -98,6 +130,59 @@ const stats = computed(() => ({
 <style scoped>
 .dashboard {
   width: 100%;
+}
+
+.dashboard-reminder {
+  background: linear-gradient(135deg, #fff7ed 0%, #fef3c7 100%);
+  border: 1px solid #fde68a;
+  border-radius: 14px;
+  padding: 1rem 1.25rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.15);
+  flex-wrap: wrap;
+}
+
+.reminder-content {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: #9a3412;
+  font-size: 0.95rem;
+}
+
+.reminder-icon {
+  font-size: 1.5rem;
+}
+
+.reminder-btn {
+  background: #d97706;
+  color: white;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 8px;
+  white-space: nowrap;
+  transition: background 0.2s;
+}
+
+.reminder-btn:hover {
+  background: #b45309;
+}
+
+.stat-badge-warn {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #b45309;
+  background: #fef3c7;
+  padding: 0.2rem 0.5rem;
+  border-radius: 6px;
+  margin-top: 0.35rem;
+  display: inline-block;
 }
 
 .welcome {

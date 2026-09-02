@@ -4,6 +4,7 @@ import { useAuthStore } from '../stores/auth'
 import LoginView from '../views/LoginView.vue'
 import DashboardView from '../views/DashboardView.vue'
 import AdminLayout from '../layouts/AdminLayout.vue'
+import PesananView from '../views/PesananView.vue'
 import BarangView from '../views/BarangView.vue'
 import ResepCreateView from '../views/ResepCreateView.vue'
 import ResepListView from '../views/ResepListView.vue'
@@ -22,6 +23,7 @@ const router = createRouter({
       meta: { requiresAuth: true },
       children: [
         { path: 'dashboard', component: DashboardView },
+        { path: 'pesanan', component: PesananView },
         { path: 'barang', component: BarangView },
         { path: 'resep/create', component: ResepCreateView },
         { path: 'resep/:id/edit', component: ResepCreateView },

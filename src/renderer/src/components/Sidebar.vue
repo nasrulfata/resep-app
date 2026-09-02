@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
-import { ref, watch } from 'vue'
+import { usePesananStore } from '../stores/pesanan'
+import { ref, watch, onMounted } from 'vue'
 
 defineProps<{
   isOpen?: boolean
@@ -13,10 +14,16 @@ const emit = defineEmits<{
 
 const router = useRouter()
 const auth = useAuthStore()
+const pesananStore = usePesananStore()
 const isCollapsed = ref(false)
+
+onMounted(() => {
+  pesananStore.fetchPesanan()
+})
 
 const menuItems = [
   { label: 'Dashboard', path: '/dashboard', icon: '📊', roles: ['admin', 'user'] },
+  { label: 'Pesanan', path: '/pesanan', icon: '🛒', roles: ['admin', 'user'], badge: true },
   { label: 'Master Barang', path: '/barang', icon: '📦', roles: ['admin', 'user'] },
   { label: 'Input Resep', path: '/resep/create', icon: '📝', roles: ['admin', 'user'] },
   { label: 'Daftar Resep', path: '/resep', icon: '📋', roles: ['admin', 'user'] },
@@ -59,7 +66,12 @@ watch(() => router.currentRoute.value.path, () => {
         :title="isCollapsed ? item.label : ''"
       >
         <span class="icon">{{ item.icon }}</span>
-        <span class="label" :class="{ 'desktop-hidden': isCollapsed }">{{ item.label }}</span>
+        <span class="label" :class="{ 'desktop-hidden': isCollapsed }">
+          {{ item.label }}
+          <span v-if="item.badge && pesananStore.pesananPerluPerhatianCount > 0" class="menu-badge">
+            {{ pesananStore.pesananPerluPerhatianCount }}
+          </span>
+        </span>
       </router-link>
     </nav>
   </div>
@@ -180,6 +192,20 @@ watch(() => router.currentRoute.value.path, () => {
 .label {
   font-weight: 600;
   flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.menu-badge {
+  background: #f59e0b;
+  color: #1e1b4b;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  margin-left: 0.4rem;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
 }
 
 .desktop-only {
