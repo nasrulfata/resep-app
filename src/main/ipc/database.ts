@@ -8,6 +8,10 @@ export function registerDatabaseIPC() {
       
       const runRestore = db.transaction(() => {
         // 1. Delete all existing data
+        db.prepare('DELETE FROM invoices').run()
+        db.prepare('DELETE FROM order_items').run()
+        db.prepare('DELETE FROM orders').run()
+        db.prepare('DELETE FROM products').run()
         db.prepare('DELETE FROM pesanan').run()
         db.prepare('DELETE FROM penjualan').run()
         db.prepare('DELETE FROM bahan_resep').run()
@@ -137,6 +141,82 @@ export function registerDatabaseIPC() {
               item.catatan || '',
               item.createdAt || item.created_at || new Date().toISOString(),
               item.updatedAt || item.updated_at || new Date().toISOString()
+            )
+          }
+        }
+
+        // 6. Insert products
+        if (Array.isArray(backup.products)) {
+          const insertProduct = db.prepare(`
+            INSERT INTO products (id, nama_produk, deskripsi, harga, satuan, status, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          `)
+          for (const item of backup.products) {
+            insertProduct.run(
+              item.id,
+              item.nama_produk,
+              item.deskripsi || '',
+              item.harga || 0,
+              item.satuan || 'pcs',
+              item.status || 'aktif',
+              item.created_at || new Date().toISOString(),
+              item.updated_at || new Date().toISOString()
+            )
+          }
+        }
+
+        // 7. Insert orders & order_items
+        if (Array.isArray(backup.orders)) {
+          const insertOrder = db.prepare(`
+            INSERT INTO orders (id, kode_pesanan, nama_pemesan, tanggal_pesanan, catatan, total, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+          `)
+          const insertOrderItem = db.prepare(`
+            INSERT INTO order_items (id, order_id, product_id, nama_produk, harga, jumlah, subtotal)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+          `)
+          for (const ord of backup.orders) {
+            insertOrder.run(
+              ord.id,
+              ord.kode_pesanan,
+              ord.nama_pemesan,
+              ord.tanggal_pesanan,
+              ord.catatan || '',
+              ord.total || 0,
+              ord.created_at || new Date().toISOString(),
+              ord.updated_at || new Date().toISOString()
+            )
+            if (Array.isArray(ord.items)) {
+              for (const it of ord.items) {
+                insertOrderItem.run(
+                  it.id ?? null,
+                  ord.id,
+                  it.product_id,
+                  it.nama_produk,
+                  it.harga || 0,
+                  it.jumlah || 1,
+                  it.subtotal || 0
+                )
+              }
+            }
+          }
+        }
+
+        // 8. Insert invoices
+        if (Array.isArray(backup.invoices)) {
+          const insertInv = db.prepare(`
+            INSERT INTO invoices (id, nomor_invoice, order_id, tanggal_invoice, total, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+          `)
+          for (const inv of backup.invoices) {
+            insertInv.run(
+              inv.id,
+              inv.nomor_invoice,
+              inv.order_id,
+              inv.tanggal_invoice,
+              inv.total || 0,
+              inv.created_at || new Date().toISOString(),
+              inv.updated_at || new Date().toISOString()
             )
           }
         }

@@ -174,4 +174,23 @@ const logout = () => {
     padding: 1rem;
   }
 }
+
+@media print {
+  .admin-layout {
+    display: block !important;
+    height: auto !important;
+    background: white !important;
+  }
+  .topbar,
+  :deep(.sidebar),
+  :deep(.sidebar-overlay) {
+    display: none !important;
+  }
+  .main-content,
+  .page-content {
+    overflow: visible !important;
+    padding: 0 !important;
+    height: auto !important;
+  }
+}
 </style>

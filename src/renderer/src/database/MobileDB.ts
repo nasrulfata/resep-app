@@ -175,6 +175,51 @@ const runMigrations = async (database: SQLiteDBConnection) => {
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY(resep_id) REFERENCES resep(id)
     );
+
+    CREATE TABLE IF NOT EXISTS products (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nama_produk TEXT NOT NULL,
+      deskripsi TEXT,
+      harga REAL NOT NULL DEFAULT 0,
+      satuan TEXT NOT NULL DEFAULT 'pcs',
+      status TEXT NOT NULL DEFAULT 'aktif',
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS orders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kode_pesanan TEXT UNIQUE NOT NULL,
+      nama_pemesan TEXT NOT NULL,
+      tanggal_pesanan TEXT NOT NULL,
+      catatan TEXT,
+      total REAL NOT NULL DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+    );
+
+    CREATE TABLE IF NOT EXISTS order_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_id INTEGER NOT NULL,
+      product_id INTEGER NOT NULL,
+      nama_produk TEXT NOT NULL,
+      harga REAL NOT NULL DEFAULT 0,
+      jumlah INTEGER NOT NULL DEFAULT 1,
+      subtotal REAL NOT NULL DEFAULT 0,
+      FOREIGN KEY(order_id) REFERENCES orders(id) ON DELETE CASCADE,
+      FOREIGN KEY(product_id) REFERENCES products(id) ON DELETE RESTRICT
+    );
+
+    CREATE TABLE IF NOT EXISTS invoices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nomor_invoice TEXT UNIQUE NOT NULL,
+      order_id INTEGER UNIQUE NOT NULL,
+      tanggal_invoice TEXT NOT NULL,
+      total REAL NOT NULL DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(order_id) REFERENCES orders(id) ON DELETE RESTRICT
+    );
   `;
   await database.execute(query);
 

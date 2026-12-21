@@ -23,7 +23,10 @@ onMounted(() => {
 
 const menuItems = [
   { label: 'Dashboard', path: '/dashboard', icon: '📊', roles: ['admin', 'user'] },
-  { label: 'Pesanan', path: '/pesanan', icon: '🛒', roles: ['admin', 'user'], badge: true },
+  { label: 'Master Produk', path: '/produk', icon: '🏷️', roles: ['admin', 'user'] },
+  { label: 'Pesanan', path: '/orders', icon: '🧾', roles: ['admin', 'user'] },
+  { label: 'Invoice', path: '/invoice', icon: '📄', roles: ['admin', 'user'] },
+  { label: 'Jadwal Pesanan', path: '/pesanan', icon: '🛒', roles: ['admin', 'user'], badge: true },
   { label: 'Master Barang', path: '/barang', icon: '📦', roles: ['admin', 'user'] },
   { label: 'Input Resep', path: '/resep/create', icon: '📝', roles: ['admin', 'user'] },
   { label: 'Daftar Resep', path: '/resep', icon: '📋', roles: ['admin', 'user'] },
