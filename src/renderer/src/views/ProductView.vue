@@ -270,6 +270,7 @@ const deleteProduct = async (product: Product) => {
 <style scoped>
 .module-container {
   width: 100%;
+  color: #1e293b;
 }
 
 .page-header {
@@ -353,6 +354,7 @@ const deleteProduct = async (product: Product) => {
   padding: 0.85rem 1rem;
   border-bottom: 1px solid #f1f5f9;
   vertical-align: middle;
+  color: #1e293b;
 }
 
 .text-right { text-align: right !important; }
@@ -476,6 +478,7 @@ const deleteProduct = async (product: Product) => {
 
 .modal-card {
   background: white;
+  color: #1e293b;
   border-radius: 18px;
   width: 100%;
   max-width: 520px;

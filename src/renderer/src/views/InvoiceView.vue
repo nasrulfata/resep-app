@@ -53,9 +53,19 @@ const formatTanggalIndo = (dateStr?: string) => {
   return `${d} ${months[m - 1] || ''} ${y}`
 }
 
+const selectedItemsTotalQty = computed(() => {
+  if (!selectedInvoice.value?.items) return 0
+  return selectedInvoice.value.items.reduce((sum, it) => sum + Number(it.jumlah || 0), 0)
+})
+
 const selectedItemsSubtotal = computed(() => {
   if (!selectedInvoice.value?.items) return 0
   return selectedInvoice.value.items.reduce((sum, it) => sum + Number(it.subtotal || 0), 0)
+})
+
+const logoFallbackVisible = ref(false)
+watch(selectedInvoice, () => {
+  logoFallbackVisible.value = false
 })
 
 const filteredInvoices = computed(() => {
@@ -109,16 +119,18 @@ const closeDetail = () => {
 }
 
 const buildMobileInvoiceHtml = (inv: Invoice) => {
-  const itemsSub = (inv.items || []).reduce((s, it) => s + Number(it.subtotal || 0), 0)
+  const items = inv.items || []
+  const totalQty = items.reduce((s, it) => s + Number(it.jumlah || 0), 0)
+  const itemsSub = items.reduce((s, it) => s + Number(it.subtotal || 0), 0)
   const extra = Number(inv.biaya_tambahan || 0)
-  const rows = (inv.items || [])
+  const rows = items
     .map(
       (it, i) =>
-        `<tr><td style="text-align:center">${i + 1}</td><td>${it.nama_produk}</td><td style="text-align:right">${formatRupiah(it.harga)}</td><td style="text-align:center">${it.jumlah}</td><td style="text-align:right"><b>${formatRupiah(it.subtotal)}</b></td></tr>`
+        `<tr><td style="text-align:center;color:#475569">${i + 1}</td><td style="font-weight:600;color:#172D4D">${it.nama_produk}</td><td style="text-align:right;color:#334155">${formatRupiah(it.harga)}</td><td style="text-align:center;color:#334155">${it.jumlah}</td><td style="text-align:right;font-weight:700;color:#172D4D">${formatRupiah(it.subtotal)}</td></tr>`
     )
     .join('')
 
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${inv.nomor_invoice}</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#1e293b}table{width:100%;border-collapse:collapse;margin:16px 0}th{background:#4338ca;color:#fff;padding:8px;text-align:left}td{padding:8px;border-bottom:1px solid #e2e8f0}</style></head><body><h1 style="color:#4338ca;margin:0">INVOICE</h1><p><b>Nomor:</b> ${inv.nomor_invoice} | <b>Tanggal Invoice:</b> ${formatTanggalIndo(inv.tanggal_invoice)}</p><p><b>ID Pesanan:</b> ${inv.kode_pesanan} | <b>Pemesan:</b> ${inv.nama_pemesan} | <b>Tanggal Pesanan:</b> ${getHariIndonesia(inv.tanggal_pesanan)}, ${formatTanggalIndo(inv.tanggal_pesanan)}</p><table><thead><tr><th>No</th><th>Nama Produk</th><th style="text-align:right">Harga</th><th style="text-align:center">Jumlah</th><th style="text-align:right">Subtotal</th></tr></thead><tbody>${rows}</tbody></table><p style="text-align:right">Total Produk: <b>${formatRupiah(itemsSub)}</b></p>${extra > 0 ? `<p style="text-align:right">${inv.keterangan_tambahan || 'Biaya Kardus'}: <b>${formatRupiah(extra)}</b></p>` : ''}<h2 style="text-align:right;color:#4338ca">Grand Total: ${formatRupiah(inv.total)}</h2></body></html>`
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${inv.nomor_invoice} - ICAH's Homemade</title><style>@page{size:A4 portrait;margin:14mm}body{font-family:Arial,sans-serif;padding:20px 24px;color:#1e293b;background:#fff}table{width:100%;border-collapse:collapse;margin:16px 0}th{background:#172D4D;color:#fff;padding:10px;text-align:left;font-size:12px}td{padding:10px;border-bottom:1px solid #e2e8f0;font-size:13px}.box{background:#f4f6f9;padding:12px 16px;border-radius:8px;border:1px solid #e2e8f0}</style></head><body><div style="display:flex;justify-content:space-between;border-bottom:3px solid #172D4D;padding-bottom:14px;margin-bottom:18px"><div><h2 style="margin:0;color:#172D4D">ICAH's Homemade</h2><p style="margin:2px 0 0;color:#64748b;font-size:12px">Homemade Quality &amp; Freshly Made</p></div><div style="text-align:right"><h1 style="margin:0;color:#172D4D;letter-spacing:2px">INVOICE</h1><div style="font-size:12px"><b>No. Invoice:</b> ${inv.nomor_invoice}<br/><b>Tanggal Invoice:</b> ${formatTanggalIndo(inv.tanggal_invoice)}<br/><b>ID Pesanan:</b> ${inv.kode_pesanan}</div></div></div><div class="box" style="display:flex;justify-content:space-between;margin-bottom:18px"><div><b>Nama Pemesan:</b> ${inv.nama_pemesan}<br/><b>ID Pesanan:</b> ${inv.kode_pesanan}</div><div style="text-align:right"><b>Hari Pesanan:</b> ${getHariIndonesia(inv.tanggal_pesanan)}<br/><b>Tanggal Pesanan:</b> ${formatTanggalIndo(inv.tanggal_pesanan)}</div></div><table><thead><tr><th>No.</th><th>Nama Produk</th><th style="text-align:right">Harga Satuan</th><th style="text-align:center">Jumlah Item</th><th style="text-align:right">Subtotal</th></tr></thead><tbody>${rows}</tbody></table><div class="box" style="width:290px;margin-left:auto"><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>Total Jumlah Item</span><b>${totalQty} item</b></div><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>Subtotal Produk</span><b>${formatRupiah(itemsSub)}</b></div>${extra > 0 ? `<div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>${inv.keterangan_tambahan || 'Biaya Kardus / Tambahan'}</span><b>${formatRupiah(extra)}</b></div>` : ''}<div style="display:flex;justify-content:space-between;border-top:2px solid #172D4D;padding-top:8px;font-weight:800;color:#172D4D;font-size:15px"><span>Total Seluruh Pesanan</span><span>${formatRupiah(inv.total)}</span></div></div><div class="box" style="margin-top:16px;border-left:4px solid #172D4D"><b>Catatan:</b> ${inv.catatan || '-'}</div><p style="text-align:center;color:#64748b;font-size:12px;margin-top:28px;font-style:italic">Terima kasih telah memesan di ICAH's Homemade. Made with Love.</p></body></html>`
 }
 
 const printInvoice = async (inv?: Invoice | null) => {
@@ -354,23 +366,37 @@ const downloadPdf = async (inv: Invoice) => {
           </div>
         </div>
 
-        <!-- Printable Invoice Sheet -->
+        <!-- Printable Invoice Sheet (A4 Portrait - ICAH's Homemade) -->
         <div class="invoice-sheet" id="printable-invoice">
           <div class="inv-header">
-            <div>
-              <h1 class="inv-title">INVOICE</h1>
-              <p class="inv-subtitle">Tagihan Resmi Pesanan</p>
+            <div class="inv-brand-wrap">
+              <img
+                v-if="!logoFallbackVisible"
+                src="https://chatgpt.com/s/m_6b290ebadd50819189fd60c304301086"
+                alt="ICAH's Homemade Logo"
+                class="inv-brand-logo"
+                @error="logoFallbackVisible = true"
+              />
+              <div v-else class="inv-brand-fallback">IH</div>
+              <div>
+                <h2 class="inv-brand-name">ICAH's Homemade</h2>
+                <p class="inv-brand-tagline">Homemade Quality &amp; Freshly Made</p>
+              </div>
             </div>
-            <div class="inv-meta">
-              <div><strong>Nomor Invoice:</strong> {{ selectedInvoice.nomor_invoice }}</div>
-              <div><strong>Tanggal Invoice:</strong> {{ formatTanggalIndo(selectedInvoice.tanggal_invoice) }}</div>
+            <div class="inv-right">
+              <h1 class="inv-title">INVOICE</h1>
+              <div class="inv-meta">
+                <div><strong>No. Invoice:</strong> {{ selectedInvoice.nomor_invoice }}</div>
+                <div><strong>Tanggal Invoice:</strong> {{ formatTanggalIndo(selectedInvoice.tanggal_invoice) }}</div>
+                <div><strong>ID Pesanan:</strong> {{ selectedInvoice.kode_pesanan }}</div>
+              </div>
             </div>
           </div>
 
           <div class="inv-info-box">
             <div>
-              <p><strong>ID Pesanan:</strong> {{ selectedInvoice.kode_pesanan }}</p>
               <p><strong>Nama Pemesan:</strong> {{ selectedInvoice.nama_pemesan }}</p>
+              <p><strong>ID Pesanan:</strong> {{ selectedInvoice.kode_pesanan }}</p>
             </div>
             <div class="text-right">
               <p><strong>Hari Pesanan:</strong> {{ getHariIndonesia(selectedInvoice.tanggal_pesanan) }}</p>
@@ -378,7 +404,7 @@ const downloadPdf = async (inv: Invoice) => {
             </div>
           </div>
 
-          <h4 class="inv-section-title">Rincian Pesanan</h4>
+          <h4 class="inv-section-title">Detail Pesanan</h4>
           <div class="table-responsive">
             <table class="inv-table">
               <thead>
@@ -386,17 +412,17 @@ const downloadPdf = async (inv: Invoice) => {
                   <th style="width:45px;text-align:center;">No.</th>
                   <th>Nama Produk</th>
                   <th class="text-right">Harga Satuan</th>
-                  <th class="text-center" style="width:90px;">Jumlah</th>
+                  <th class="text-center" style="width:100px;">Jumlah Item</th>
                   <th class="text-right">Subtotal</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-for="(item, idx) in selectedInvoice.items" :key="idx">
                   <td class="text-center">{{ idx + 1 }}</td>
-                  <td>{{ item.nama_produk }}</td>
+                  <td class="inv-prod-name">{{ item.nama_produk }}</td>
                   <td class="text-right">{{ formatRupiah(item.harga) }}</td>
                   <td class="text-center">{{ item.jumlah }}</td>
-                  <td class="text-right fw-bold">{{ formatRupiah(item.subtotal) }}</td>
+                  <td class="text-right fw-bold inv-navy">{{ formatRupiah(item.subtotal) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -405,7 +431,11 @@ const downloadPdf = async (inv: Invoice) => {
           <div class="inv-summary">
             <div class="inv-summary-box">
               <div class="inv-sum-row">
-                <span>Total Seluruh Produk</span>
+                <span>Total Jumlah Item</span>
+                <strong>{{ selectedItemsTotalQty }} item</strong>
+              </div>
+              <div class="inv-sum-row">
+                <span>Subtotal Produk</span>
                 <strong>{{ formatRupiah(selectedItemsSubtotal) }}</strong>
               </div>
               <div v-if="(selectedInvoice.biaya_tambahan || 0) > 0" class="inv-sum-row">
@@ -413,14 +443,18 @@ const downloadPdf = async (inv: Invoice) => {
                 <strong>{{ formatRupiah(selectedInvoice.biaya_tambahan || 0) }}</strong>
               </div>
               <div class="inv-grand-total">
-                <span>Grand Total</span>
+                <span>Total Seluruh Pesanan</span>
                 <span>{{ formatRupiah(selectedInvoice.total) }}</span>
               </div>
             </div>
           </div>
 
-          <div v-if="selectedInvoice.catatan" class="inv-notes">
-            <strong>Catatan:</strong> {{ selectedInvoice.catatan }}
+          <div class="inv-notes">
+            <strong>Catatan:</strong> {{ selectedInvoice.catatan || '-' }}
+          </div>
+
+          <div class="inv-footer">
+            Terima kasih telah memesan di ICAH's Homemade. Made with Love.
           </div>
         </div>
       </div>
@@ -429,7 +463,7 @@ const downloadPdf = async (inv: Invoice) => {
 </template>
 
 <style scoped>
-.module-container { width: 100%; }
+.module-container { width: 100%; color: #1e293b; }
 
 .page-header {
   display: flex;
@@ -513,7 +547,7 @@ const downloadPdf = async (inv: Invoice) => {
   color: #475569;
   border-bottom: 1px solid #e2e8f0;
 }
-.table td { padding: 0.85rem 0.9rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+.table td { padding: 0.85rem 0.9rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; color: #1e293b; }
 
 .text-right { text-align: right !important; }
 .text-center { text-align: center !important; }
@@ -647,75 +681,152 @@ const downloadPdf = async (inv: Invoice) => {
 .modal-header-actions { display: flex; gap: 0.5rem; align-items: center; }
 .close-btn { background: none; border: none; font-size: 1.2rem; cursor: pointer; color: #64748b; margin-left: 0.5rem; }
 
-/* Invoice Sheet */
-.invoice-sheet { padding: 2rem; background: white; color: #1e293b; }
+/* Invoice Sheet - ICAH's Homemade A4 Portrait Navy */
+.invoice-sheet {
+  padding: 2rem;
+  background: #ffffff;
+  color: #1e293b;
+  max-width: 794px;
+  margin: 0 auto;
+}
 
 .inv-header {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  border-bottom: 2px solid #4338ca;
-  padding-bottom: 1rem;
+  border-bottom: 3px solid #172D4D;
+  padding-bottom: 1.1rem;
   margin-bottom: 1.5rem;
   flex-wrap: wrap;
   gap: 1rem;
 }
-.inv-title { margin: 0; font-size: 2rem; font-weight: 800; color: #4338ca; letter-spacing: 2px; }
-.inv-subtitle { margin: 0.2rem 0 0; color: #64748b; font-size: 0.85rem; }
-.inv-meta { text-align: right; line-height: 1.6; font-size: 0.9rem; }
+
+.inv-brand-wrap {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+}
+
+.inv-brand-logo {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 1px solid #e2e8f0;
+  background: #f4f6f9;
+}
+
+.inv-brand-fallback {
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: #172D4D;
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  letter-spacing: 1px;
+}
+
+.inv-brand-name {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #172D4D;
+}
+
+.inv-brand-tagline {
+  margin: 0.15rem 0 0;
+  font-size: 0.8rem;
+  color: #64748b;
+}
+
+.inv-right {
+  text-align: right;
+}
+
+.inv-title {
+  margin: 0 0 0.35rem;
+  font-size: 1.85rem;
+  font-weight: 800;
+  color: #172D4D;
+  letter-spacing: 3px;
+}
+
+.inv-meta { text-align: right; line-height: 1.65; font-size: 0.85rem; color: #334155; }
 
 .inv-info-box {
   display: flex;
   justify-content: space-between;
-  background: #f8fafc;
+  background: #f4f6f9;
   padding: 1rem 1.25rem;
   border-radius: 10px;
   border: 1px solid #e2e8f0;
   margin-bottom: 1.5rem;
   flex-wrap: wrap;
   gap: 1rem;
+  color: #1e293b;
 }
-.inv-info-box p { margin: 0.25rem 0; font-size: 0.9rem; }
+.inv-info-box p { margin: 0.25rem 0; font-size: 0.9rem; color: #1e293b; }
 
 .inv-section-title {
   margin: 0 0 0.75rem;
-  font-size: 0.95rem;
+  font-size: 0.9rem;
+  font-weight: 700;
   text-transform: uppercase;
-  color: #334155;
-  letter-spacing: 0.5px;
+  color: #172D4D;
+  letter-spacing: 0.8px;
 }
 
 .inv-table { width: 100%; border-collapse: collapse; margin-bottom: 1.5rem; font-size: 0.9rem; }
-.inv-table th { background: #4338ca; color: white; padding: 0.75rem 0.9rem; text-align: left; }
-.inv-table td { padding: 0.75rem 0.9rem; border-bottom: 1px solid #e2e8f0; }
+.inv-table th { background: #172D4D; color: #ffffff; padding: 0.75rem 0.9rem; text-align: left; }
+.inv-table td { padding: 0.75rem 0.9rem; border-bottom: 1px solid #e2e8f0; color: #334155; }
+.inv-table tbody tr:nth-child(even) td { background: #f8fafc; }
+.inv-prod-name { font-weight: 600; color: #172D4D !important; }
+.inv-navy { color: #172D4D !important; }
 
 .inv-summary { display: flex; justify-content: flex-end; }
 .inv-summary-box {
-  width: 300px;
-  background: #f8fafc;
+  width: 310px;
+  background: #f4f6f9;
   border: 1px solid #e2e8f0;
   border-radius: 10px;
   padding: 1rem;
+  color: #1e293b;
 }
-.inv-sum-row { display: flex; justify-content: space-between; margin-bottom: 0.6rem; font-size: 0.9rem; }
+.inv-sum-row { display: flex; justify-content: space-between; margin-bottom: 0.6rem; font-size: 0.9rem; color: #334155; }
 .inv-grand-total {
   display: flex;
   justify-content: space-between;
-  border-top: 2px solid #4338ca;
-  padding-top: 0.6rem;
-  font-size: 1.15rem;
+  border-top: 2px solid #172D4D;
+  padding-top: 0.65rem;
+  margin-top: 0.5rem;
+  font-size: 1.08rem;
   font-weight: 800;
-  color: #4338ca;
+  color: #172D4D;
 }
 
 .inv-notes {
   margin-top: 1.5rem;
-  background: #fffbeb;
-  border: 1px solid #fde68a;
-  padding: 0.75rem 1rem;
-  border-radius: 8px;
+  background: #f4f6f9;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #172D4D;
+  padding: 0.85rem 1rem;
+  border-radius: 6px;
   font-size: 0.85rem;
-  color: #78350f;
+  color: #334155;
+}
+
+.inv-footer {
+  margin-top: 2rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e2e8f0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: #64748b;
+  font-style: italic;
 }
 
 @media (max-width: 1024px) {

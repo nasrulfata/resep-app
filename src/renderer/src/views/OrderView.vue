@@ -644,7 +644,7 @@ const generateInvoice = async (order: Order) => {
 </template>
 
 <style scoped>
-.module-container { width: 100%; }
+.module-container { width: 100%; color: #1e293b; }
 
 .page-header {
   display: flex;
@@ -696,7 +696,7 @@ const generateInvoice = async (order: Order) => {
   border-bottom: 1px solid #e2e8f0;
 }
 
-.table td { padding: 0.8rem 0.9rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+.table td { padding: 0.8rem 0.9rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; color: #1e293b; }
 
 .text-right { text-align: right !important; }
 .text-center { text-align: center !important; }
@@ -846,6 +846,7 @@ const generateInvoice = async (order: Order) => {
 
 .modal-card {
   background: white;
+  color: #1e293b;
   border-radius: 18px;
   width: 100%;
   max-width: 560px;
@@ -866,7 +867,7 @@ const generateInvoice = async (order: Order) => {
 .modal-header h2 { margin: 0; font-size: 1.15rem; color: #0f172a; }
 .close-btn { background: none; border: none; font-size: 1.2rem; cursor: pointer; color: #64748b; }
 
-.modal-body { padding: 1.4rem; }
+.modal-body { padding: 1.4rem; color: #1e293b; }
 
 .form-row {
   display: grid;
@@ -970,6 +971,7 @@ const generateInvoice = async (order: Order) => {
   border-top: 2px dashed #cbd5e1;
   font-size: 1.05rem;
   font-weight: 600;
+  color: #1e293b;
 }
 
 .grand-total { font-size: 1.3rem; font-weight: 800; color: #4338ca; }
@@ -982,6 +984,7 @@ const generateInvoice = async (order: Order) => {
   border-radius: 10px;
   margin-bottom: 1rem;
   font-size: 0.9rem;
+  color: #1e293b;
 }
 
 .modal-footer {

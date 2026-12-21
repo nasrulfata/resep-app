@@ -35,22 +35,25 @@ function escapeHtml(text: string): string {
 }
 
 function buildInvoiceHtml(inv: NonNullable<ReturnType<typeof InvoiceRepository.findById>>): string {
-  const rowsHtml = (inv.items || [])
+  const items = inv.items || []
+  const totalQty = items.reduce((sum, it) => sum + Number(it.jumlah || 0), 0)
+  const itemsSubtotal = items.reduce((sum, it) => sum + Number(it.subtotal || 0), 0)
+  const biayaTambahan = Number(inv.biaya_tambahan || 0)
+
+  const rowsHtml = items
     .map(
       (item, idx) => `
       <tr>
-        <td style="text-align:center;">${idx + 1}</td>
-        <td>${escapeHtml(item.nama_produk)}</td>
-        <td style="text-align:right;">${formatRupiah(item.harga)}</td>
-        <td style="text-align:center;">${item.jumlah}</td>
-        <td style="text-align:right;font-weight:600;">${formatRupiah(item.subtotal)}</td>
+        <td style="text-align:center;color:#475569;">${idx + 1}</td>
+        <td style="font-weight:600;color:#172D4D;">${escapeHtml(item.nama_produk)}</td>
+        <td style="text-align:right;color:#334155;">${formatRupiah(item.harga)}</td>
+        <td style="text-align:center;color:#334155;">${item.jumlah}</td>
+        <td style="text-align:right;font-weight:700;color:#172D4D;">${formatRupiah(item.subtotal)}</td>
       </tr>
     `
     )
     .join('')
 
-  const itemsSubtotal = (inv.items || []).reduce((sum, it) => sum + Number(it.subtotal || 0), 0)
-  const biayaTambahan = Number(inv.biaya_tambahan || 0)
   const extraRowHtml =
     biayaTambahan > 0
       ? `<div class="summary-row">
@@ -63,43 +66,193 @@ function buildInvoiceHtml(inv: NonNullable<ReturnType<typeof InvoiceRepository.f
 <html lang="id">
 <head>
   <meta charset="UTF-8" />
-  <title>Invoice ${escapeHtml(inv.nomor_invoice)}</title>
+  <title>Invoice ${escapeHtml(inv.nomor_invoice)} - ICAH's Homemade</title>
   <style>
-    body { font-family: 'Segoe UI', Arial, sans-serif; color: #1e293b; margin: 36px; font-size: 13px; }
-    .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #4338ca; padding-bottom: 16px; margin-bottom: 24px; }
-    .title { font-size: 28px; font-weight: 800; color: #4338ca; letter-spacing: 2px; margin: 0; }
-    .inv-meta { text-align: right; line-height: 1.6; }
-    .info-grid { display: flex; justify-content: space-between; margin-bottom: 24px; background: #f8fafc; padding: 14px 18px; border-radius: 8px; border: 1px solid #e2e8f0; }
-    .info-col p { margin: 4px 0; }
-    .section-title { font-size: 14px; font-weight: 700; color: #334155; margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px; }
-    table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
-    th { background: #4338ca; color: #ffffff; padding: 10px 12px; font-size: 12px; text-align: left; }
-    td { padding: 10px 12px; border-bottom: 1px solid #e2e8f0; }
+    @page { size: A4 portrait; margin: 14mm; }
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      color: #1e293b;
+      background: #ffffff;
+      margin: 0;
+      padding: 20px 24px;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 3px solid #172D4D;
+      padding-bottom: 16px;
+      margin-bottom: 20px;
+    }
+    .brand-wrap {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .brand-logo {
+      width: 56px;
+      height: 56px;
+      border-radius: 12px;
+      object-fit: cover;
+      border: 1px solid #e2e8f0;
+      background: #f4f6f9;
+    }
+    .brand-fallback {
+      display: none;
+      width: 56px;
+      height: 56px;
+      border-radius: 12px;
+      background: #172D4D;
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 20px;
+      align-items: center;
+      justify-content: center;
+      letter-spacing: 1px;
+    }
+    .brand-name {
+      font-size: 20px;
+      font-weight: 800;
+      color: #172D4D;
+      margin: 0;
+    }
+    .brand-tagline {
+      font-size: 12px;
+      color: #64748b;
+      margin: 2px 0 0;
+    }
+    .inv-right {
+      text-align: right;
+    }
+    .title {
+      font-size: 28px;
+      font-weight: 800;
+      color: #172D4D;
+      letter-spacing: 3px;
+      margin: 0 0 6px;
+    }
+    .inv-meta {
+      font-size: 12.5px;
+      color: #334155;
+      line-height: 1.65;
+    }
+    .info-grid {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 22px;
+      background: #f4f6f9;
+      padding: 14px 18px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+    }
+    .info-col p { margin: 4px 0; color: #1e293b; }
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #172D4D;
+      margin: 0 0 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 18px;
+    }
+    th {
+      background: #172D4D;
+      color: #ffffff;
+      padding: 10px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      text-align: left;
+    }
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e2e8f0;
+    }
     tr:nth-child(even) td { background: #f8fafc; }
-    .summary { display: flex; justify-content: flex-end; margin-top: 12px; }
-    .summary-box { width: 280px; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px 16px; background: #f8fafc; }
-    .summary-row { display: flex; justify-content: space-between; margin-bottom: 8px; }
-    .summary-total { display: flex; justify-content: space-between; border-top: 2px solid #4338ca; padding-top: 10px; margin-top: 8px; font-size: 16px; font-weight: 800; color: #4338ca; }
-    .notes { margin-top: 20px; font-size: 12px; color: #475569; background: #fffbeb; padding: 10px 14px; border-radius: 6px; border: 1px solid #fde68a; }
-    .footer { margin-top: 40px; text-align: center; color: #94a3b8; font-size: 11px; border-top: 1px solid #e2e8f0; padding-top: 12px; }
+    .summary {
+      display: flex;
+      justify-content: flex-end;
+      margin-top: 8px;
+    }
+    .summary-box {
+      width: 310px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 14px 16px;
+      background: #f4f6f9;
+    }
+    .summary-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      color: #334155;
+      font-size: 13px;
+    }
+    .summary-total {
+      display: flex;
+      justify-content: space-between;
+      border-top: 2px solid #172D4D;
+      padding-top: 10px;
+      margin-top: 8px;
+      font-size: 15px;
+      font-weight: 800;
+      color: #172D4D;
+    }
+    .notes {
+      margin-top: 20px;
+      font-size: 12.5px;
+      color: #334155;
+      background: #f4f6f9;
+      padding: 12px 14px;
+      border-radius: 6px;
+      border-left: 4px solid #172D4D;
+    }
+    .footer {
+      margin-top: 36px;
+      text-align: center;
+      color: #64748b;
+      font-size: 12px;
+      border-top: 1px solid #e2e8f0;
+      padding-top: 14px;
+      font-style: italic;
+    }
   </style>
 </head>
 <body>
   <div class="header">
-    <div>
-      <h1 class="title">INVOICE</h1>
-      <p style="margin:4px 0 0;color:#64748b;">Tagihan Resmi Pesanan</p>
+    <div class="brand-wrap">
+      <img
+        src="https://chatgpt.com/s/m_6b290ebadd50819189fd60c304301086"
+        alt="ICAH's Homemade"
+        class="brand-logo"
+        onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';"
+      />
+      <div class="brand-fallback">IH</div>
+      <div>
+        <h2 class="brand-name">ICAH's Homemade</h2>
+        <p class="brand-tagline">Homemade Quality &amp; Freshly Made</p>
+      </div>
     </div>
-    <div class="inv-meta">
-      <div><strong>Nomor Invoice:</strong> ${escapeHtml(inv.nomor_invoice)}</div>
-      <div><strong>Tanggal Invoice:</strong> ${formatTanggalIndo(inv.tanggal_invoice)}</div>
+    <div class="inv-right">
+      <h1 class="title">INVOICE</h1>
+      <div class="inv-meta">
+        <div><strong>No. Invoice:</strong> ${escapeHtml(inv.nomor_invoice)}</div>
+        <div><strong>Tanggal Invoice:</strong> ${formatTanggalIndo(inv.tanggal_invoice)}</div>
+        <div><strong>ID Pesanan:</strong> ${escapeHtml(inv.kode_pesanan || '-')}</div>
+      </div>
     </div>
   </div>
 
   <div class="info-grid">
     <div class="info-col">
-      <p><strong>ID Pesanan:</strong> ${escapeHtml(inv.kode_pesanan || '-')}</p>
       <p><strong>Nama Pemesan:</strong> ${escapeHtml(inv.nama_pemesan || '-')}</p>
+      <p><strong>ID Pesanan:</strong> ${escapeHtml(inv.kode_pesanan || '-')}</p>
     </div>
     <div class="info-col" style="text-align:right;">
       <p><strong>Hari Pesanan:</strong> ${getHariIndonesia(inv.tanggal_pesanan)}</p>
@@ -107,14 +260,14 @@ function buildInvoiceHtml(inv: NonNullable<ReturnType<typeof InvoiceRepository.f
     </div>
   </div>
 
-  <div class="section-title">Rincian Pesanan</div>
+  <div class="section-title">Detail Pesanan</div>
   <table>
     <thead>
       <tr>
-        <th style="width:40px;text-align:center;">No.</th>
+        <th style="width:45px;text-align:center;">No.</th>
         <th>Nama Produk</th>
         <th style="text-align:right;">Harga Satuan</th>
-        <th style="width:80px;text-align:center;">Jumlah</th>
+        <th style="width:95px;text-align:center;">Jumlah Item</th>
         <th style="text-align:right;">Subtotal</th>
       </tr>
     </thead>
@@ -126,21 +279,27 @@ function buildInvoiceHtml(inv: NonNullable<ReturnType<typeof InvoiceRepository.f
   <div class="summary">
     <div class="summary-box">
       <div class="summary-row">
-        <span>Total Seluruh Produk</span>
+        <span>Total Jumlah Item</span>
+        <strong>${totalQty} item</strong>
+      </div>
+      <div class="summary-row">
+        <span>Subtotal Produk</span>
         <strong>${formatRupiah(itemsSubtotal)}</strong>
       </div>
       ${extraRowHtml}
       <div class="summary-total">
-        <span>Grand Total</span>
+        <span>Total Seluruh Pesanan</span>
         <span>${formatRupiah(inv.total)}</span>
       </div>
     </div>
   </div>
 
-  ${inv.catatan ? `<div class="notes"><strong>Catatan:</strong> ${escapeHtml(inv.catatan)}</div>` : ''}
+  <div class="notes">
+    <strong>Catatan:</strong> ${inv.catatan ? escapeHtml(inv.catatan) : '-'}
+  </div>
 
   <div class="footer">
-    Terima kasih atas pesanan Anda. Dokumen ini dibuat secara otomatis oleh sistem.
+    Terima kasih telah memesan di ICAH's Homemade. Made with Love.
   </div>
 </body>
 </html>`
