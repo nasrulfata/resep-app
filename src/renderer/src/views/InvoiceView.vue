@@ -2,6 +2,9 @@
 import { ref, computed, onMounted, watch } from 'vue'
 import { useInvoiceStore, type Invoice } from '../stores/invoice'
 import { useOrderStore } from '../stores/order'
+import { Capacitor } from '@capacitor/core'
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
+import { Share } from '@capacitor/share'
 
 const invoiceStore = useInvoiceStore()
 const orderStore = useOrderStore()
@@ -17,6 +20,7 @@ const pageSize = 10
 const selectedInvoice = ref<Invoice | null>(null)
 const showDetailModal = ref(false)
 const downloadingPdf = ref(false)
+const printingInv = ref(false)
 
 onMounted(async () => {
   await Promise.all([
@@ -48,6 +52,11 @@ const formatTanggalIndo = (dateStr?: string) => {
   if (!y || !m || !d) return dateStr
   return `${d} ${months[m - 1] || ''} ${y}`
 }
+
+const selectedItemsSubtotal = computed(() => {
+  if (!selectedInvoice.value?.items) return 0
+  return selectedInvoice.value.items.reduce((sum, it) => sum + Number(it.subtotal || 0), 0)
+})
 
 const filteredInvoices = computed(() => {
   const q = searchQuery.value.toLowerCase().trim()
@@ -99,8 +108,41 @@ const closeDetail = () => {
   selectedInvoice.value = null
 }
 
-const printInvoice = () => {
-  window.print()
+const buildMobileInvoiceHtml = (inv: Invoice) => {
+  const itemsSub = (inv.items || []).reduce((s, it) => s + Number(it.subtotal || 0), 0)
+  const extra = Number(inv.biaya_tambahan || 0)
+  const rows = (inv.items || [])
+    .map(
+      (it, i) =>
+        `<tr><td style="text-align:center">${i + 1}</td><td>${it.nama_produk}</td><td style="text-align:right">${formatRupiah(it.harga)}</td><td style="text-align:center">${it.jumlah}</td><td style="text-align:right"><b>${formatRupiah(it.subtotal)}</b></td></tr>`
+    )
+    .join('')
+
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${inv.nomor_invoice}</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#1e293b}table{width:100%;border-collapse:collapse;margin:16px 0}th{background:#4338ca;color:#fff;padding:8px;text-align:left}td{padding:8px;border-bottom:1px solid #e2e8f0}</style></head><body><h1 style="color:#4338ca;margin:0">INVOICE</h1><p><b>Nomor:</b> ${inv.nomor_invoice} | <b>Tanggal Invoice:</b> ${formatTanggalIndo(inv.tanggal_invoice)}</p><p><b>ID Pesanan:</b> ${inv.kode_pesanan} | <b>Pemesan:</b> ${inv.nama_pemesan} | <b>Tanggal Pesanan:</b> ${getHariIndonesia(inv.tanggal_pesanan)}, ${formatTanggalIndo(inv.tanggal_pesanan)}</p><table><thead><tr><th>No</th><th>Nama Produk</th><th style="text-align:right">Harga</th><th style="text-align:center">Jumlah</th><th style="text-align:right">Subtotal</th></tr></thead><tbody>${rows}</tbody></table><p style="text-align:right">Total Produk: <b>${formatRupiah(itemsSub)}</b></p>${extra > 0 ? `<p style="text-align:right">${inv.keterangan_tambahan || 'Biaya Kardus'}: <b>${formatRupiah(extra)}</b></p>` : ''}<h2 style="text-align:right;color:#4338ca">Grand Total: ${formatRupiah(inv.total)}</h2></body></html>`
+}
+
+const printInvoice = async (inv?: Invoice | null) => {
+  const target = inv || selectedInvoice.value
+  if (!target?.id) return
+
+  printingInv.value = true
+  try {
+    const res = await invoiceStore.printInvoice(target.id)
+    if (res?.success) {
+      return
+    }
+    if (res?.fallbackPrint) {
+      if (!showDetailModal.value) {
+        selectedInvoice.value = target
+        showDetailModal.value = true
+      }
+      setTimeout(() => window.print(), 200)
+    } else if (res?.message && res.message !== 'Pencetakan dibatalkan') {
+      alert('Gagal mencetak: ' + res.message)
+    }
+  } finally {
+    printingInv.value = false
+  }
 }
 
 const downloadPdf = async (inv: Invoice) => {
@@ -110,8 +152,27 @@ const downloadPdf = async (inv: Invoice) => {
     const res = await invoiceStore.downloadPdf(inv.id)
     if (res?.success) {
       alert(`PDF berhasil disimpan di:\n${res.filePath}`)
-    } else if (res?.fallbackPrint) {
-      // Fallback on web/mobile browser: open print dialog (user can Save as PDF)
+      return
+    }
+    if (res?.fallbackPrint) {
+      const platform = Capacitor.getPlatform()
+      if (platform !== 'web') {
+        const html = buildMobileInvoiceHtml(inv)
+        const filename = `${inv.nomor_invoice}.html`
+        const writeResult = await Filesystem.writeFile({
+          path: filename,
+          data: html,
+          directory: Directory.Documents,
+          encoding: Encoding.UTF8
+        })
+        await Share.share({
+          title: `Invoice ${inv.nomor_invoice}`,
+          text: `Invoice ${inv.nomor_invoice} - ${inv.nama_pemesan}`,
+          url: writeResult.uri,
+          dialogTitle: 'Simpan / Bagikan Invoice'
+        })
+        return
+      }
       if (!showDetailModal.value) {
         selectedInvoice.value = inv
         showDetailModal.value = true
@@ -120,6 +181,8 @@ const downloadPdf = async (inv: Invoice) => {
     } else if (!res?.canceled) {
       alert('Gagal mengunduh PDF: ' + (res?.message || 'Unknown error'))
     }
+  } catch (err) {
+    alert('Gagal mengunduh invoice: ' + (err instanceof Error ? err.message : 'Unknown error'))
   } finally {
     downloadingPdf.value = false
   }
@@ -178,48 +241,84 @@ const downloadPdf = async (inv: Invoice) => {
         Belum ada invoice yang sesuai.
       </div>
 
-      <!-- Invoice List Table -->
-      <div v-else class="table-card">
-        <div class="table-responsive">
-          <table class="table">
-            <thead>
-              <tr>
-                <th>Nomor Invoice</th>
-                <th>ID Pesanan</th>
-                <th>Nama Pemesan</th>
-                <th>Tanggal Pesanan</th>
-                <th>Tanggal Invoice</th>
-                <th class="text-right">Total</th>
-                <th class="text-right">Aksi</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr v-for="inv in paginatedInvoices" :key="inv.id">
-                <td class="code-col">{{ inv.nomor_invoice }}</td>
-                <td>{{ inv.kode_pesanan }}</td>
-                <td class="name-col">{{ inv.nama_pemesan }}</td>
-                <td>{{ getHariIndonesia(inv.tanggal_pesanan) }}, {{ formatTanggalIndo(inv.tanggal_pesanan) }}</td>
-                <td>{{ formatTanggalIndo(inv.tanggal_invoice) }}</td>
-                <td class="text-right price-col">{{ formatRupiah(inv.total) }}</td>
-                <td class="text-right">
-                  <div class="action-group">
-                    <button class="btn btn-sm btn-outline" @click="openDetail(inv)">👁️ Detail & Cetak</button>
-                    <button
-                      class="btn btn-sm btn-primary"
-                      :disabled="downloadingPdf"
-                      @click="downloadPdf(inv)"
-                    >
-                      ⬇️ PDF
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
+      <template v-else>
+        <!-- Desktop Table View (wide screens) -->
+        <div class="table-card desktop-table">
+          <div class="table-responsive">
+            <table class="table">
+              <thead>
+                <tr>
+                  <th>Nomor Invoice</th>
+                  <th>ID Pesanan</th>
+                  <th>Nama Pemesan</th>
+                  <th>Tanggal Pesanan</th>
+                  <th>Tanggal Invoice</th>
+                  <th class="text-right">Total</th>
+                  <th class="text-right">Aksi</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-for="inv in paginatedInvoices" :key="inv.id">
+                  <td class="code-col">{{ inv.nomor_invoice }}</td>
+                  <td>{{ inv.kode_pesanan }}</td>
+                  <td class="name-col">{{ inv.nama_pemesan }}</td>
+                  <td>{{ getHariIndonesia(inv.tanggal_pesanan) }}, {{ formatTanggalIndo(inv.tanggal_pesanan) }}</td>
+                  <td>{{ formatTanggalIndo(inv.tanggal_invoice) }}</td>
+                  <td class="text-right price-col">{{ formatRupiah(inv.total) }}</td>
+                  <td class="text-right">
+                    <div class="action-group">
+                      <button class="btn btn-sm btn-outline" @click="openDetail(inv)">👁️ Detail</button>
+                      <button class="btn btn-sm btn-secondary" :disabled="printingInv" @click="printInvoice(inv)">🖨️ Cetak</button>
+                      <button class="btn btn-sm btn-primary" :disabled="downloadingPdf" @click="downloadPdf(inv)">⬇️ PDF</button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Compact / Mobile Card List View -->
+        <div class="compact-list">
+          <div v-for="inv in paginatedInvoices" :key="'inv-card-' + inv.id" class="inv-card">
+            <div class="inv-card-top">
+              <div>
+                <span class="code-col">{{ inv.nomor_invoice }}</span>
+                <span class="card-dot">•</span>
+                <span class="name-col">{{ inv.nama_pemesan }}</span>
+              </div>
+              <span class="price-col">{{ formatRupiah(inv.total) }}</span>
+            </div>
+
+            <div class="inv-card-grid">
+              <div>
+                <span class="meta-label">ID Pesanan:</span>
+                <span class="meta-val">{{ inv.kode_pesanan }}</span>
+              </div>
+              <div>
+                <span class="meta-label">Tanggal Pesanan:</span>
+                <span class="meta-val">{{ getHariIndonesia(inv.tanggal_pesanan) }}, {{ formatTanggalIndo(inv.tanggal_pesanan) }}</span>
+              </div>
+              <div>
+                <span class="meta-label">Tanggal Invoice:</span>
+                <span class="meta-val">{{ formatTanggalIndo(inv.tanggal_invoice) }}</span>
+              </div>
+              <div v-if="(inv.biaya_tambahan || 0) > 0">
+                <span class="meta-label">{{ inv.keterangan_tambahan || 'Biaya Kardus' }}:</span>
+                <span class="meta-val">{{ formatRupiah(inv.biaya_tambahan || 0) }}</span>
+              </div>
+            </div>
+
+            <div class="inv-card-actions">
+              <button class="btn btn-sm btn-outline" @click="openDetail(inv)">👁️ Detail</button>
+              <button class="btn btn-sm btn-secondary" :disabled="printingInv" @click="printInvoice(inv)">🖨️ Cetak</button>
+              <button class="btn btn-sm btn-primary" :disabled="downloadingPdf" @click="downloadPdf(inv)">⬇️ Download PDF</button>
+            </div>
+          </div>
         </div>
 
         <!-- Pagination -->
-        <div class="pagination-bar">
+        <div class="pagination-card">
           <span class="page-info">
             Menampilkan {{ paginatedInvoices.length }} dari {{ filteredInvoices.length }} invoice (Hal {{ currentPage }} / {{ totalPages }})
           </span>
@@ -236,7 +335,7 @@ const downloadPdf = async (inv: Invoice) => {
             <button class="btn-page" :disabled="currentPage >= totalPages" @click="currentPage++">Next ›</button>
           </div>
         </div>
-      </div>
+      </template>
     </div>
 
     <!-- Printable Invoice Detail Modal -->
@@ -245,7 +344,9 @@ const downloadPdf = async (inv: Invoice) => {
         <div class="modal-header no-print">
           <h2>Detail Tagihan ({{ selectedInvoice.nomor_invoice }})</h2>
           <div class="modal-header-actions">
-            <button class="btn btn-sm btn-outline" @click="printInvoice">🖨️ Cetak Invoice</button>
+            <button class="btn btn-sm btn-outline" :disabled="printingInv" @click="printInvoice(selectedInvoice)">
+              🖨️ Cetak Invoice
+            </button>
             <button class="btn btn-sm btn-primary" :disabled="downloadingPdf" @click="downloadPdf(selectedInvoice)">
               ⬇️ Download PDF
             </button>
@@ -305,7 +406,11 @@ const downloadPdf = async (inv: Invoice) => {
             <div class="inv-summary-box">
               <div class="inv-sum-row">
                 <span>Total Seluruh Produk</span>
-                <strong>{{ formatRupiah(selectedInvoice.total) }}</strong>
+                <strong>{{ formatRupiah(selectedItemsSubtotal) }}</strong>
+              </div>
+              <div v-if="(selectedInvoice.biaya_tambahan || 0) > 0" class="inv-sum-row">
+                <span>{{ selectedInvoice.keterangan_tambahan || 'Biaya Kardus / Tambahan' }}</span>
+                <strong>{{ formatRupiah(selectedInvoice.biaya_tambahan || 0) }}</strong>
               </div>
               <div class="inv-grand-total">
                 <span>Grand Total</span>
@@ -399,17 +504,16 @@ const downloadPdf = async (inv: Invoice) => {
   box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
 }
 .table-responsive { overflow-x: auto; }
-.table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 .table th {
   background: #f8fafc;
-  padding: 0.85rem 1rem;
+  padding: 0.85rem 0.9rem;
   text-align: left;
   font-weight: 600;
   color: #475569;
   border-bottom: 1px solid #e2e8f0;
-  white-space: nowrap;
 }
-.table td { padding: 0.85rem 1rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+.table td { padding: 0.85rem 0.9rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
 
 .text-right { text-align: right !important; }
 .text-center { text-align: center !important; }
@@ -418,15 +522,54 @@ const downloadPdf = async (inv: Invoice) => {
 .name-col { font-weight: 700; color: #0f172a; }
 .price-col { font-weight: 700; color: #059669; white-space: nowrap; }
 
-.action-group { display: flex; gap: 0.4rem; justify-content: flex-end; }
+.action-group { display: flex; gap: 0.35rem; justify-content: flex-end; }
 
-.pagination-bar {
+/* Compact Card View */
+.compact-list { display: none; flex-direction: column; gap: 0.85rem; }
+.inv-card {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 1rem;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+.inv-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid #f1f5f9;
+  padding-bottom: 0.65rem;
+  margin-bottom: 0.65rem;
+  flex-wrap: wrap;
+}
+.card-dot { margin: 0 0.4rem; color: #cbd5e1; }
+.inv-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.86rem;
+}
+.meta-label { color: #64748b; margin-right: 0.35rem; }
+.meta-val { color: #0f172a; font-weight: 600; }
+.inv-card-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  border-top: 1px solid #f1f5f9;
+  padding-top: 0.7rem;
+}
+
+.pagination-card {
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 0.85rem 1rem;
-  background: #f8fafc;
-  border-top: 1px solid #e2e8f0;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  margin-top: 0.85rem;
   flex-wrap: wrap;
   gap: 0.75rem;
 }
@@ -548,7 +691,7 @@ const downloadPdf = async (inv: Invoice) => {
 
 .inv-summary { display: flex; justify-content: flex-end; }
 .inv-summary-box {
-  width: 280px;
+  width: 300px;
   background: #f8fafc;
   border: 1px solid #e2e8f0;
   border-radius: 10px;
@@ -573,6 +716,11 @@ const downloadPdf = async (inv: Invoice) => {
   border-radius: 8px;
   font-size: 0.85rem;
   color: #78350f;
+}
+
+@media (max-width: 1024px) {
+  .desktop-table { display: none; }
+  .compact-list { display: flex; }
 }
 
 @media print {

@@ -16,6 +16,8 @@ export interface Order {
   nama_pemesan: string
   tanggal_pesanan: string
   catatan?: string
+  biaya_tambahan?: number
+  keterangan_tambahan?: string
   total: number
   items: OrderItem[]
   invoice_id?: number | null
@@ -119,17 +121,22 @@ class OrderRepository extends BaseRepository {
       }
 
       const kodePesanan = this.generateKodePesanan()
+      const biayaTambahan = Math.max(0, Number(data.biaya_tambahan) || 0)
+      const keteranganTambahan = biayaTambahan > 0 ? (data.keterangan_tambahan?.trim() || 'Biaya Kardus / Tambahan') : ''
+      computedTotal += biayaTambahan
 
       const orderInfo = this.db
         .prepare(`
-          INSERT INTO orders (kode_pesanan, nama_pemesan, tanggal_pesanan, catatan, total)
-          VALUES (?, ?, ?, ?, ?)
+          INSERT INTO orders (kode_pesanan, nama_pemesan, tanggal_pesanan, catatan, biaya_tambahan, keterangan_tambahan, total)
+          VALUES (?, ?, ?, ?, ?, ?, ?)
         `)
         .run(
           kodePesanan,
           data.nama_pemesan.trim(),
           data.tanggal_pesanan,
           data.catatan?.trim() || '',
+          biayaTambahan,
+          keteranganTambahan,
           computedTotal
         )
 
@@ -216,6 +223,18 @@ class OrderRepository extends BaseRepository {
         })
       }
 
+      const biayaTambahan =
+        data.biaya_tambahan !== undefined
+          ? Math.max(0, Number(data.biaya_tambahan) || 0)
+          : existing.biaya_tambahan || 0
+      const keteranganTambahan =
+        biayaTambahan > 0
+          ? (data.keterangan_tambahan !== undefined
+              ? data.keterangan_tambahan.trim()
+              : existing.keterangan_tambahan || 'Biaya Kardus / Tambahan')
+          : ''
+      computedTotal += biayaTambahan
+
       this.db
         .prepare(`
           UPDATE orders
@@ -223,6 +242,8 @@ class OrderRepository extends BaseRepository {
             nama_pemesan = ?,
             tanggal_pesanan = ?,
             catatan = ?,
+            biaya_tambahan = ?,
+            keterangan_tambahan = ?,
             total = ?,
             updated_at = CURRENT_TIMESTAMP
           WHERE id = ?
@@ -231,6 +252,8 @@ class OrderRepository extends BaseRepository {
           namaPemesan,
           tanggalPesanan,
           data.catatan !== undefined ? data.catatan.trim() : existing.catatan || '',
+          biayaTambahan,
+          keteranganTambahan,
           computedTotal,
           id
         )
@@ -269,6 +292,8 @@ class OrderRepository extends BaseRepository {
       nama_pemesan: r.nama_pemesan,
       tanggal_pesanan: r.tanggal_pesanan,
       catatan: r.catatan || '',
+      biaya_tambahan: Number(r.biaya_tambahan) || 0,
+      keterangan_tambahan: r.keterangan_tambahan || '',
       total: Number(r.total) || 0,
       invoice_id: r.invoice_id || null,
       nomor_invoice: r.nomor_invoice || null,

@@ -26,11 +26,17 @@ const form = ref<{
   nama_pemesan: string
   tanggal_pesanan: string
   catatan: string
+  pakai_kardus: boolean
+  keterangan_tambahan: string
+  biaya_tambahan: number
   items: OrderItem[]
 }>({
   nama_pemesan: '',
   tanggal_pesanan: todayStr,
   catatan: '',
+  pakai_kardus: false,
+  keterangan_tambahan: 'Biaya Kardus',
+  biaya_tambahan: 0,
   items: []
 })
 
@@ -67,8 +73,16 @@ const formatTanggalIndo = (dateStr?: string) => {
 
 const formHari = computed(() => getHariIndonesia(form.value.tanggal_pesanan))
 
-const totalPesananForm = computed(() => {
+const subtotalProdukForm = computed(() => {
   return form.value.items.reduce((sum, it) => sum + (Number(it.subtotal) || 0), 0)
+})
+
+const biayaTambahanAktif = computed(() => {
+  return form.value.pakai_kardus ? Math.max(0, Number(form.value.biaya_tambahan) || 0) : 0
+})
+
+const totalPesananForm = computed(() => {
+  return subtotalProdukForm.value + biayaTambahanAktif.value
 })
 
 const filteredOrders = computed(() => {
@@ -138,6 +152,9 @@ const openCreateModal = () => {
     nama_pemesan: '',
     tanggal_pesanan: todayStr,
     catatan: '',
+    pakai_kardus: false,
+    keterangan_tambahan: 'Biaya Kardus',
+    biaya_tambahan: 0,
     items: []
   }
   addProductRow()
@@ -150,11 +167,15 @@ const openEditModal = (order: Order) => {
     return
   }
   editingId.value = order.id || null
+  const extra = Number(order.biaya_tambahan) || 0
   form.value = {
     kode_pesanan: order.kode_pesanan,
     nama_pemesan: order.nama_pemesan,
     tanggal_pesanan: order.tanggal_pesanan,
     catatan: order.catatan || '',
+    pakai_kardus: extra > 0,
+    keterangan_tambahan: order.keterangan_tambahan || 'Biaya Kardus',
+    biaya_tambahan: extra,
     items: order.items.map((it) => ({ ...it }))
   }
   showModal.value = true
@@ -184,12 +205,17 @@ const saveOrder = async () => {
     return
   }
 
+  const extraCost = form.value.pakai_kardus ? Math.max(0, Number(form.value.biaya_tambahan) || 0) : 0
+  const extraLabel = extraCost > 0 ? (form.value.keterangan_tambahan.trim() || 'Biaya Kardus') : ''
+
   try {
     if (editingId.value) {
       await orderStore.updateOrder(editingId.value, {
         nama_pemesan: form.value.nama_pemesan,
         tanggal_pesanan: form.value.tanggal_pesanan,
         catatan: form.value.catatan,
+        biaya_tambahan: extraCost,
+        keterangan_tambahan: extraLabel,
         items: form.value.items
       })
       alert('Pesanan berhasil diperbarui!')
@@ -198,6 +224,8 @@ const saveOrder = async () => {
         nama_pemesan: form.value.nama_pemesan,
         tanggal_pesanan: form.value.tanggal_pesanan,
         catatan: form.value.catatan,
+        biaya_tambahan: extraCost,
+        keterangan_tambahan: extraLabel,
         items: form.value.items
       })
       alert('Pesanan baru berhasil dibuat!')
@@ -233,6 +261,7 @@ const generateInvoice = async (order: Order) => {
   try {
     const inv = await invoiceStore.generateInvoice(order.id, todayStr)
     await orderStore.fetchOrders()
+    showDetailModal.value = false
     alert(`Invoice ${inv.nomor_invoice} berhasil dibuat!`)
     router.push('/invoice')
   } catch (err) {
@@ -268,70 +297,122 @@ const generateInvoice = async (order: Order) => {
       <button class="btn btn-primary btn-sm" @click="openCreateModal">+ Buat Pesanan Pertama</button>
     </div>
 
-    <!-- Table -->
-    <div v-else class="table-card">
-      <div class="table-responsive">
-        <table class="table">
-          <thead>
-            <tr>
-              <th>ID Pesanan</th>
-              <th>Nama Pemesan</th>
-              <th>Hari & Tanggal</th>
-              <th>Jumlah Produk</th>
-              <th class="text-right">Total Pesanan</th>
-              <th>Status Invoice</th>
-              <th class="text-right">Aksi</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="o in paginatedOrders" :key="o.id">
-              <td class="code-col">{{ o.kode_pesanan }}</td>
-              <td>
-                <div class="name-col">{{ o.nama_pemesan }}</div>
-                <div v-if="o.catatan" class="note-sub">{{ o.catatan }}</div>
-              </td>
-              <td>{{ getHariIndonesia(o.tanggal_pesanan) }}, {{ formatTanggalIndo(o.tanggal_pesanan) }}</td>
-              <td>{{ o.items.length }} produk ({{ o.items.reduce((s, i) => s + i.jumlah, 0) }} item)</td>
-              <td class="text-right price-col">{{ formatRupiah(o.total) }}</td>
-              <td>
-                <span v-if="o.nomor_invoice" class="inv-badge inv-done">✅ {{ o.nomor_invoice }}</span>
-                <span v-else class="inv-badge inv-pending">Belum Invoice</span>
-              </td>
-              <td class="text-right">
-                <div class="action-group">
-                  <button class="btn-icon" @click="openDetailModal(o)" title="Lihat Detail">👁️</button>
-                  <button
-                    class="btn-icon"
-                    :disabled="!!o.invoice_id"
-                    @click="openEditModal(o)"
-                    :title="o.invoice_id ? 'Pesanan sudah memiliki invoice' : 'Edit Pesanan'"
-                  >
-                    ✏️
-                  </button>
-                  <button
-                    class="btn-icon btn-danger"
-                    :disabled="!!o.invoice_id"
-                    @click="deleteOrder(o)"
-                    :title="o.invoice_id ? 'Pesanan sudah memiliki invoice' : 'Hapus Pesanan'"
-                  >
-                    🗑️
-                  </button>
-                  <button
-                    v-if="!o.invoice_id"
-                    class="btn btn-sm btn-accent"
-                    @click="generateInvoice(o)"
-                  >
-                    🧾 Buat Invoice
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+    <template v-else>
+      <!-- Desktop Table View (wide screens) -->
+      <div class="table-card desktop-table">
+        <div class="table-responsive">
+          <table class="table">
+            <thead>
+              <tr>
+                <th>ID Pesanan</th>
+                <th>Nama Pemesan</th>
+                <th>Hari &amp; Tanggal</th>
+                <th>Jumlah Produk</th>
+                <th class="text-right">Total Pesanan</th>
+                <th>Status Invoice</th>
+                <th class="text-right">Aksi</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="o in paginatedOrders" :key="o.id">
+                <td class="code-col">
+                  <button class="link-btn" @click="openDetailModal(o)">{{ o.kode_pesanan }}</button>
+                </td>
+                <td>
+                  <div class="name-col">{{ o.nama_pemesan }}</div>
+                  <div v-if="o.catatan" class="note-sub">{{ o.catatan }}</div>
+                </td>
+                <td>{{ getHariIndonesia(o.tanggal_pesanan) }}, {{ formatTanggalIndo(o.tanggal_pesanan) }}</td>
+                <td>
+                  <div>{{ o.items.length }} produk ({{ o.items.reduce((s, i) => s + i.jumlah, 0) }} item)</div>
+                  <div v-if="(o.biaya_tambahan || 0) > 0" class="extra-sub">
+                    + {{ o.keterangan_tambahan || 'Kardus' }}: {{ formatRupiah(o.biaya_tambahan || 0) }}
+                  </div>
+                </td>
+                <td class="text-right price-col">{{ formatRupiah(o.total) }}</td>
+                <td>
+                  <span v-if="o.nomor_invoice" class="inv-badge inv-done">✅ {{ o.nomor_invoice }}</span>
+                  <span v-else class="inv-badge inv-pending">Belum Invoice</span>
+                </td>
+                <td class="text-right">
+                  <div class="action-group">
+                    <button class="btn btn-sm btn-outline" @click="openDetailModal(o)">👁️ Detail</button>
+                    <button
+                      class="btn-icon"
+                      :disabled="!!o.invoice_id"
+                      @click="openEditModal(o)"
+                      :title="o.invoice_id ? 'Pesanan sudah memiliki invoice' : 'Edit Pesanan'"
+                    >
+                      ✏️
+                    </button>
+                    <button
+                      class="btn-icon btn-danger"
+                      :disabled="!!o.invoice_id"
+                      @click="deleteOrder(o)"
+                      :title="o.invoice_id ? 'Pesanan sudah memiliki invoice' : 'Hapus Pesanan'"
+                    >
+                      🗑️
+                    </button>
+                    <button
+                      v-if="!o.invoice_id"
+                      class="btn btn-sm btn-accent"
+                      @click="generateInvoice(o)"
+                    >
+                      🧾 Invoice
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Compact / Mobile Card List View -->
+      <div class="compact-list">
+        <div v-for="o in paginatedOrders" :key="'card-' + o.id" class="order-card">
+          <div class="order-card-top">
+            <div>
+              <span class="code-col">{{ o.kode_pesanan }}</span>
+              <span class="card-dot">•</span>
+              <span class="name-col">{{ o.nama_pemesan }}</span>
+            </div>
+            <span v-if="o.nomor_invoice" class="inv-badge inv-done">✅ {{ o.nomor_invoice }}</span>
+            <span v-else class="inv-badge inv-pending">Belum Invoice</span>
+          </div>
+
+          <div class="order-card-grid">
+            <div>
+              <span class="meta-label">Hari &amp; Tanggal:</span>
+              <span class="meta-val">{{ getHariIndonesia(o.tanggal_pesanan) }}, {{ formatTanggalIndo(o.tanggal_pesanan) }}</span>
+            </div>
+            <div>
+              <span class="meta-label">Jumlah Produk:</span>
+              <span class="meta-val">{{ o.items.length }} produk ({{ o.items.reduce((s, i) => s + i.jumlah, 0) }} item)</span>
+            </div>
+            <div v-if="(o.biaya_tambahan || 0) > 0">
+              <span class="meta-label">{{ o.keterangan_tambahan || 'Biaya Kardus' }}:</span>
+              <span class="meta-val">{{ formatRupiah(o.biaya_tambahan || 0) }}</span>
+            </div>
+            <div>
+              <span class="meta-label">Total Pesanan:</span>
+              <span class="meta-val price-col">{{ formatRupiah(o.total) }}</span>
+            </div>
+          </div>
+
+          <div v-if="o.catatan" class="note-sub" style="margin-bottom: 0.65rem;">📝 {{ o.catatan }}</div>
+
+          <div class="order-card-actions">
+            <button class="btn btn-sm btn-outline" @click="openDetailModal(o)">👁️ Detail</button>
+            <button class="btn btn-sm btn-secondary" :disabled="!!o.invoice_id" @click="openEditModal(o)">✏️ Edit</button>
+            <button class="btn btn-sm btn-danger-soft" :disabled="!!o.invoice_id" @click="deleteOrder(o)">🗑️ Hapus</button>
+            <button v-if="!o.invoice_id" class="btn btn-sm btn-accent" @click="generateInvoice(o)">🧾 Buat Invoice</button>
+          </div>
+        </div>
       </div>
 
       <!-- Pagination -->
-      <div class="pagination-bar">
+      <div class="pagination-card">
         <span class="page-info">
           Menampilkan {{ paginatedOrders.length }} dari {{ filteredOrders.length }} pesanan (Hal {{ currentPage }} / {{ totalPages }})
         </span>
@@ -348,7 +429,7 @@ const generateInvoice = async (order: Order) => {
           <button class="btn-page" :disabled="currentPage >= totalPages" @click="currentPage++">Next ›</button>
         </div>
       </div>
-    </div>
+    </template>
 
     <!-- Modal Create / Edit Pesanan -->
     <div v-if="showModal" class="modal-overlay" @click.self="closeModal">
@@ -440,9 +521,38 @@ const generateInvoice = async (order: Order) => {
               </table>
             </div>
 
-            <div class="total-bar">
-              <span>Total Pesanan:</span>
-              <span class="grand-total">{{ formatRupiah(totalPesananForm) }}</span>
+            <!-- Biaya Tambahan Kardus -->
+            <div class="kardus-box">
+              <label class="kardus-toggle">
+                <input v-model="form.pakai_kardus" type="checkbox" />
+                <span>📦 Tambah Biaya Kardus / Kemasan Tambahan</span>
+              </label>
+
+              <div v-if="form.pakai_kardus" class="kardus-inputs">
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label>Keterangan Tambahan</label>
+                  <input v-model="form.keterangan_tambahan" type="text" placeholder="Contoh: Biaya Kardus" />
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                  <label>Harga Tambahan (Rp)</label>
+                  <input v-model.number="form.biaya_tambahan" type="number" min="0" placeholder="5000" />
+                </div>
+              </div>
+            </div>
+
+            <div class="summary-breakdown">
+              <div class="breakdown-row">
+                <span>Subtotal Produk:</span>
+                <span>{{ formatRupiah(subtotalProdukForm) }}</span>
+              </div>
+              <div v-if="biayaTambahanAktif > 0" class="breakdown-row">
+                <span>{{ form.keterangan_tambahan || 'Biaya Kardus' }}:</span>
+                <span>+ {{ formatRupiah(biayaTambahanAktif) }}</span>
+              </div>
+              <div class="total-bar">
+                <span>Total Pesanan:</span>
+                <span class="grand-total">{{ formatRupiah(totalPesananForm) }}</span>
+              </div>
             </div>
           </div>
 
@@ -460,15 +570,24 @@ const generateInvoice = async (order: Order) => {
     <div v-if="showDetailModal && selectedOrderDetail" class="modal-overlay" @click.self="showDetailModal = false">
       <div class="modal-card modal-lg">
         <div class="modal-header">
-          <h2>Detail Pesanan {{ selectedOrderDetail.kode_pesanan }}</h2>
+          <h2>📋 Detail Pesanan {{ selectedOrderDetail.kode_pesanan }}</h2>
           <button class="close-btn" @click="showDetailModal = false">✕</button>
         </div>
         <div class="modal-body">
           <div class="detail-meta">
+            <div><strong>ID Pesanan:</strong> {{ selectedOrderDetail.kode_pesanan }}</div>
             <div><strong>Nama Pemesan:</strong> {{ selectedOrderDetail.nama_pemesan }}</div>
-            <div><strong>Hari & Tanggal:</strong> {{ getHariIndonesia(selectedOrderDetail.tanggal_pesanan) }}, {{ formatTanggalIndo(selectedOrderDetail.tanggal_pesanan) }}</div>
+            <div><strong>Hari &amp; Tanggal:</strong> {{ getHariIndonesia(selectedOrderDetail.tanggal_pesanan) }}, {{ formatTanggalIndo(selectedOrderDetail.tanggal_pesanan) }}</div>
+            <div>
+              <strong>Status Invoice:</strong>
+              <span v-if="selectedOrderDetail.nomor_invoice" class="inv-badge inv-done" style="margin-left: 0.4rem;">
+                ✅ {{ selectedOrderDetail.nomor_invoice }}
+              </span>
+              <span v-else class="inv-badge inv-pending" style="margin-left: 0.4rem;">Belum Invoice</span>
+            </div>
             <div v-if="selectedOrderDetail.catatan"><strong>Catatan:</strong> {{ selectedOrderDetail.catatan }}</div>
           </div>
+
           <div class="table-responsive">
             <table class="table inner-table">
               <thead>
@@ -491,9 +610,32 @@ const generateInvoice = async (order: Order) => {
               </tbody>
             </table>
           </div>
-          <div class="total-bar">
-            <span>Total Pesanan:</span>
-            <span class="grand-total">{{ formatRupiah(selectedOrderDetail.total) }}</span>
+
+          <div class="summary-breakdown" style="margin-top: 1rem;">
+            <div class="breakdown-row">
+              <span>Subtotal Produk:</span>
+              <span>{{ formatRupiah(selectedOrderDetail.items.reduce((s, i) => s + i.subtotal, 0)) }}</span>
+            </div>
+            <div v-if="(selectedOrderDetail.biaya_tambahan || 0) > 0" class="breakdown-row">
+              <span>{{ selectedOrderDetail.keterangan_tambahan || 'Biaya Kardus / Tambahan' }}:</span>
+              <span>+ {{ formatRupiah(selectedOrderDetail.biaya_tambahan || 0) }}</span>
+            </div>
+            <div class="total-bar">
+              <span>Total Pesanan:</span>
+              <span class="grand-total">{{ formatRupiah(selectedOrderDetail.total) }}</span>
+            </div>
+          </div>
+
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" @click="showDetailModal = false">Tutup</button>
+            <button
+              v-if="!selectedOrderDetail.invoice_id"
+              type="button"
+              class="btn btn-accent"
+              @click="generateInvoice(selectedOrderDetail)"
+            >
+              🧾 Buat Invoice
+            </button>
           </div>
         </div>
       </div>
@@ -543,36 +685,45 @@ const generateInvoice = async (order: Order) => {
 }
 
 .table-responsive { overflow-x: auto; }
-
-.table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
 
 .table th {
   background: #f8fafc;
-  padding: 0.85rem 1rem;
+  padding: 0.8rem 0.9rem;
   text-align: left;
   font-weight: 600;
   color: #475569;
   border-bottom: 1px solid #e2e8f0;
-  white-space: nowrap;
 }
 
-.table td { padding: 0.85rem 1rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
+.table td { padding: 0.8rem 0.9rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; }
 
 .text-right { text-align: right !important; }
 .text-center { text-align: center !important; }
 .code-col { font-weight: 700; color: #4338ca; white-space: nowrap; }
 .name-col { font-weight: 700; color: #0f172a; }
 .note-sub { font-size: 0.78rem; color: #64748b; }
+.extra-sub { font-size: 0.76rem; color: #d97706; font-weight: 600; margin-top: 0.15rem; }
 .price-col { font-weight: 700; color: #0f172a; white-space: nowrap; }
+
+.link-btn {
+  background: none;
+  border: none;
+  color: #4338ca;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+}
 
 .inv-badge {
   padding: 0.25rem 0.65rem;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 700;
   white-space: nowrap;
+  display: inline-block;
 }
-
 .inv-done { background: #dcfce7; color: #166534; }
 .inv-pending { background: #fef3c7; color: #92400e; }
 
@@ -589,13 +740,52 @@ const generateInvoice = async (order: Order) => {
 .btn-icon:disabled { opacity: 0.4; cursor: not-allowed; }
 .btn-danger:hover:not(:disabled) { background: #fee2e2; border-color: #fca5a5; }
 
-.pagination-bar {
+/* Compact Card View */
+.compact-list { display: none; flex-direction: column; gap: 0.85rem; }
+.order-card {
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 1rem;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+.order-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid #f1f5f9;
+  padding-bottom: 0.65rem;
+  margin-bottom: 0.65rem;
+  flex-wrap: wrap;
+}
+.card-dot { margin: 0 0.4rem; color: #cbd5e1; }
+.order-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+  font-size: 0.86rem;
+}
+.meta-label { color: #64748b; margin-right: 0.35rem; }
+.meta-val { color: #0f172a; font-weight: 600; }
+.order-card-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  border-top: 1px solid #f1f5f9;
+  padding-top: 0.7rem;
+}
+
+.pagination-card {
   display: flex;
   justify-content: space-between;
   align-items: center;
   padding: 0.85rem 1rem;
-  background: #f8fafc;
-  border-top: 1px solid #e2e8f0;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  margin-top: 0.85rem;
   flex-wrap: wrap;
   gap: 0.75rem;
 }
@@ -631,14 +821,16 @@ const generateInvoice = async (order: Order) => {
   cursor: pointer;
   border: none;
 }
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .btn-primary { background: #4338ca; color: white; }
-.btn-primary:hover { background: #3730a3; }
+.btn-primary:hover:not(:disabled) { background: #3730a3; }
 .btn-secondary { background: #f1f5f9; color: #475569; }
+.btn-danger-soft { background: #fee2e2; color: #b91c1c; }
 .btn-accent { background: #059669; color: white; }
-.btn-accent:hover { background: #047857; }
+.btn-accent:hover:not(:disabled) { background: #047857; }
 .btn-outline { background: white; border: 1px solid #4338ca; color: #4338ca; }
 .btn-outline:hover { background: #eef2ff; }
-.btn-sm { padding: 0.4rem 0.8rem; font-size: 0.8rem; }
+.btn-sm { padding: 0.4rem 0.75rem; font-size: 0.8rem; }
 
 .modal-overlay {
   position: fixed;
@@ -729,13 +921,52 @@ const generateInvoice = async (order: Order) => {
   text-align: center;
 }
 
+.kardus-box {
+  margin-top: 1rem;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 0.85rem 1rem;
+}
+
+.kardus-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 600;
+  color: #1e293b;
+  cursor: pointer;
+}
+
+.kardus-inputs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.85rem;
+  margin-top: 0.85rem;
+}
+
+.summary-breakdown {
+  margin-top: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.breakdown-row {
+  display: flex;
+  justify-content: flex-end;
+  gap: 1.5rem;
+  font-size: 0.9rem;
+  color: #475569;
+}
+
 .total-bar {
   display: flex;
   justify-content: flex-end;
   align-items: center;
   gap: 1rem;
-  margin-top: 1rem;
-  padding-top: 0.75rem;
+  margin-top: 0.35rem;
+  padding-top: 0.7rem;
   border-top: 2px dashed #cbd5e1;
   font-size: 1.05rem;
   font-weight: 600;
@@ -745,7 +976,7 @@ const generateInvoice = async (order: Order) => {
 
 .detail-meta {
   display: grid;
-  gap: 0.35rem;
+  gap: 0.4rem;
   background: #f8fafc;
   padding: 1rem;
   border-radius: 10px;
@@ -758,5 +989,14 @@ const generateInvoice = async (order: Order) => {
   justify-content: flex-end;
   gap: 0.65rem;
   margin-top: 1rem;
+}
+
+@media (max-width: 1024px) {
+  .desktop-table { display: none; }
+  .compact-list { display: flex; }
+}
+
+@media (max-width: 600px) {
+  .kardus-inputs { grid-template-columns: 1fr; }
 }
 </style>

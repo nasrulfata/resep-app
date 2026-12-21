@@ -12,6 +12,8 @@ export interface Invoice {
   nama_pemesan?: string
   tanggal_pesanan?: string
   catatan?: string
+  biaya_tambahan?: number
+  keterangan_tambahan?: string
   items?: OrderItem[]
   created_at?: string
   updated_at?: string
@@ -53,7 +55,9 @@ export const useInvoiceStore = defineStore('invoice', {
               o.kode_pesanan,
               o.nama_pemesan,
               o.tanggal_pesanan,
-              o.catatan
+              o.catatan,
+              o.biaya_tambahan,
+              o.keterangan_tambahan
             FROM invoices i
             INNER JOIN orders o ON o.id = i.order_id
             ORDER BY i.id DESC
@@ -76,6 +80,8 @@ export const useInvoiceStore = defineStore('invoice', {
               nama_pemesan: r.nama_pemesan,
               tanggal_pesanan: r.tanggal_pesanan,
               catatan: r.catatan || '',
+              biaya_tambahan: Number(r.biaya_tambahan) || 0,
+              keterangan_tambahan: r.keterangan_tambahan || '',
               created_at: r.created_at,
               updated_at: r.updated_at,
               items: ((itemsRes.values as any[]) || []).map((it) => ({
@@ -118,10 +124,12 @@ export const useInvoiceStore = defineStore('invoice', {
           const items = (itemsRes.values as any[]) || []
           if (items.length === 0) throw new Error('Pesanan tidak memiliki detail produk')
 
-          const validatedTotal = items.reduce(
-            (sum, it) => sum + Number(it.harga) * Number(it.jumlah),
-            0
-          )
+          const orderRes = await db.query('SELECT biaya_tambahan FROM orders WHERE id = ?', [orderId])
+          const biayaTambahan = Number(orderRes.values?.[0]?.biaya_tambahan || 0)
+
+          const validatedTotal =
+            items.reduce((sum, it) => sum + Number(it.harga) * Number(it.jumlah), 0) +
+            biayaTambahan
           const maxRes = await db.query('SELECT MAX(id) as maxId FROM invoices')
           const nextNum = ((maxRes.values?.[0]?.maxId as number) || 0) + 1
           const nomorInvoice = `INV-${String(nextNum).padStart(4, '0')}`
@@ -142,6 +150,14 @@ export const useInvoiceStore = defineStore('invoice', {
         this.error = err instanceof Error ? err.message : 'Gagal membuat invoice'
         throw err
       }
+    },
+
+    async printInvoice(invoiceId: number) {
+      const api = getApi()
+      if (api?.invoice?.print) {
+        return await api.invoice.print(invoiceId)
+      }
+      return { success: false, fallbackPrint: true }
     },
 
     async downloadPdf(invoiceId: number) {

@@ -49,6 +49,16 @@ function buildInvoiceHtml(inv: NonNullable<ReturnType<typeof InvoiceRepository.f
     )
     .join('')
 
+  const itemsSubtotal = (inv.items || []).reduce((sum, it) => sum + Number(it.subtotal || 0), 0)
+  const biayaTambahan = Number(inv.biaya_tambahan || 0)
+  const extraRowHtml =
+    biayaTambahan > 0
+      ? `<div class="summary-row">
+          <span>${escapeHtml(inv.keterangan_tambahan || 'Biaya Kardus / Tambahan')}</span>
+          <strong>${formatRupiah(biayaTambahan)}</strong>
+        </div>`
+      : ''
+
   return `<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -117,8 +127,9 @@ function buildInvoiceHtml(inv: NonNullable<ReturnType<typeof InvoiceRepository.f
     <div class="summary-box">
       <div class="summary-row">
         <span>Total Seluruh Produk</span>
-        <strong>${formatRupiah(inv.total)}</strong>
+        <strong>${formatRupiah(itemsSubtotal)}</strong>
       </div>
+      ${extraRowHtml}
       <div class="summary-total">
         <span>Grand Total</span>
         <span>${formatRupiah(inv.total)}</span>
@@ -154,6 +165,40 @@ export function registerInvoiceIPC() {
     }
   })
 
+  ipcMain.handle('invoice:print', async (_, invoiceId: number) => {
+    let printWin: BrowserWindow | null = null
+    try {
+      const inv = InvoiceRepository.findById(invoiceId)
+      if (!inv) {
+        return { success: false, message: 'Invoice tidak ditemukan' }
+      }
+
+      printWin = new BrowserWindow({
+        show: false,
+        width: 800,
+        height: 1100
+      })
+
+      const html = buildInvoiceHtml(inv)
+      await printWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
+      await new Promise((r) => setTimeout(r, 250))
+
+      const printed = await new Promise<boolean>((resolve) => {
+        printWin!.webContents.print({ silent: false, printBackground: true }, (success) => {
+          resolve(success)
+        })
+      })
+
+      return { success: printed, message: printed ? 'Berhasil mencetak' : 'Pencetakan dibatalkan' }
+    } catch (e: any) {
+      return { success: false, message: e.message }
+    } finally {
+      if (printWin && !printWin.isDestroyed()) {
+        printWin.close()
+      }
+    }
+  })
+
   ipcMain.handle('invoice:downloadPdf', async (_, invoiceId: number) => {
     let printWin: BrowserWindow | null = null
     try {
@@ -174,11 +219,14 @@ export function registerInvoiceIPC() {
 
       printWin = new BrowserWindow({
         show: false,
-        webPreferences: { offscreen: true }
+        width: 800,
+        height: 1100
       })
 
       const html = buildInvoiceHtml(inv)
       await printWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
+      await new Promise((r) => setTimeout(r, 250))
+
       const pdfBuffer = await printWin.webContents.printToPDF({
         printBackground: true,
         pageSize: 'A4'

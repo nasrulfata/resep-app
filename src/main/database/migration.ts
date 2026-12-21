@@ -132,6 +132,8 @@ export function runMigration() {
       nama_pemesan TEXT NOT NULL,
       tanggal_pesanan TEXT NOT NULL,
       catatan TEXT,
+      biaya_tambahan REAL NOT NULL DEFAULT 0,
+      keterangan_tambahan TEXT DEFAULT '',
       total REAL NOT NULL DEFAULT 0,
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT DEFAULT CURRENT_TIMESTAMP
@@ -169,6 +171,8 @@ export function runMigration() {
   try { db.exec("ALTER TABLE resep ADD COLUMN keuntungan REAL DEFAULT 0") } catch(e){}
   try { db.exec("ALTER TABLE resep ADD COLUMN hpp REAL DEFAULT 0") } catch(e){}
   try { db.exec("ALTER TABLE bahan_resep ADD COLUMN jenis TEXT DEFAULT 'bahan'") } catch(e){}
+  try { db.exec("ALTER TABLE orders ADD COLUMN biaya_tambahan REAL DEFAULT 0") } catch(e){}
+  try { db.exec("ALTER TABLE orders ADD COLUMN keterangan_tambahan TEXT DEFAULT ''") } catch(e){}
 
   console.log('Migration selesai')
 }

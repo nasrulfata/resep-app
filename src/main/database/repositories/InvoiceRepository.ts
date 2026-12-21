@@ -11,6 +11,8 @@ export interface Invoice {
   nama_pemesan?: string
   tanggal_pesanan?: string
   catatan?: string
+  biaya_tambahan?: number
+  keterangan_tambahan?: string
   items?: OrderItem[]
   created_at?: string
   updated_at?: string
@@ -25,7 +27,9 @@ class InvoiceRepository extends BaseRepository {
           o.kode_pesanan,
           o.nama_pemesan,
           o.tanggal_pesanan,
-          o.catatan
+          o.catatan,
+          o.biaya_tambahan,
+          o.keterangan_tambahan
         FROM invoices i
         INNER JOIN orders o ON o.id = i.order_id
         ORDER BY i.id DESC
@@ -48,7 +52,9 @@ class InvoiceRepository extends BaseRepository {
           o.kode_pesanan,
           o.nama_pemesan,
           o.tanggal_pesanan,
-          o.catatan
+          o.catatan,
+          o.biaya_tambahan,
+          o.keterangan_tambahan
         FROM invoices i
         INNER JOIN orders o ON o.id = i.order_id
         WHERE i.id = ?
@@ -101,8 +107,9 @@ class InvoiceRepository extends BaseRepository {
       throw new Error('Pesanan tidak memiliki detail produk')
     }
 
-    // Revalidate total from order_items in backend
-    const validatedTotal = items.reduce((sum, it) => sum + Number(it.harga) * Number(it.jumlah), 0)
+    // Revalidate total from order_items + biaya_tambahan in backend
+    const itemsSubtotal = items.reduce((sum, it) => sum + Number(it.harga) * Number(it.jumlah), 0)
+    const validatedTotal = itemsSubtotal + (Number(order.biaya_tambahan) || 0)
     const tglInvoice = tanggalInvoice || new Date().toISOString().split('T')[0]
     const nomorInvoice = this.generateNomorInvoice()
 
@@ -127,6 +134,8 @@ class InvoiceRepository extends BaseRepository {
       nama_pemesan: r.nama_pemesan,
       tanggal_pesanan: r.tanggal_pesanan,
       catatan: r.catatan || '',
+      biaya_tambahan: Number(r.biaya_tambahan) || 0,
+      keterangan_tambahan: r.keterangan_tambahan || '',
       created_at: r.created_at,
       updated_at: r.updated_at,
       items: items.map((it) => ({

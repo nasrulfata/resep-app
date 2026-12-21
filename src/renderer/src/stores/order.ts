@@ -17,6 +17,8 @@ export interface Order {
   nama_pemesan: string
   tanggal_pesanan: string
   catatan?: string
+  biaya_tambahan?: number
+  keterangan_tambahan?: string
   total: number
   items: OrderItem[]
   invoice_id?: number | null
@@ -79,6 +81,8 @@ export const useOrderStore = defineStore('order', {
               nama_pemesan: r.nama_pemesan,
               tanggal_pesanan: r.tanggal_pesanan,
               catatan: r.catatan || '',
+              biaya_tambahan: Number(r.biaya_tambahan) || 0,
+              keterangan_tambahan: r.keterangan_tambahan || '',
               total: Number(r.total) || 0,
               invoice_id: r.invoice_id || null,
               nomor_invoice: r.nomor_invoice || null,
@@ -140,13 +144,22 @@ export const useOrderStore = defineStore('order', {
             })
           }
 
+          const biayaTambahan = Math.max(0, Number(order.biaya_tambahan) || 0)
+          const keteranganTambahan =
+            biayaTambahan > 0
+              ? (order.keterangan_tambahan?.trim() || 'Biaya Kardus / Tambahan')
+              : ''
+          computedTotal += biayaTambahan
+
           const insertRes = await db.run(
-            `INSERT INTO orders (kode_pesanan, nama_pemesan, tanggal_pesanan, catatan, total) VALUES (?, ?, ?, ?, ?)`,
+            `INSERT INTO orders (kode_pesanan, nama_pemesan, tanggal_pesanan, catatan, biaya_tambahan, keterangan_tambahan, total) VALUES (?, ?, ?, ?, ?, ?, ?)`,
             [
               kodePesanan,
               order.nama_pemesan.trim(),
               order.tanggal_pesanan,
               order.catatan?.trim() || '',
+              biayaTambahan,
+              keteranganTambahan,
               computedTotal
             ]
           )
@@ -228,12 +241,26 @@ export const useOrderStore = defineStore('order', {
             })
           }
 
+          const biayaTambahan =
+            order.biaya_tambahan !== undefined
+              ? Math.max(0, Number(order.biaya_tambahan) || 0)
+              : existing.biaya_tambahan || 0
+          const keteranganTambahan =
+            biayaTambahan > 0
+              ? (order.keterangan_tambahan !== undefined
+                  ? order.keterangan_tambahan.trim()
+                  : existing.keterangan_tambahan || 'Biaya Kardus / Tambahan')
+              : ''
+          computedTotal += biayaTambahan
+
           await db.run(
-            `UPDATE orders SET nama_pemesan = ?, tanggal_pesanan = ?, catatan = ?, total = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
+            `UPDATE orders SET nama_pemesan = ?, tanggal_pesanan = ?, catatan = ?, biaya_tambahan = ?, keterangan_tambahan = ?, total = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?`,
             [
               (order.nama_pemesan ?? existing.nama_pemesan).trim(),
               order.tanggal_pesanan ?? existing.tanggal_pesanan,
               (order.catatan ?? existing.catatan ?? '').trim(),
+              biayaTambahan,
+              keteranganTambahan,
               computedTotal,
               id
             ]

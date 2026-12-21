@@ -49,6 +49,7 @@ const api = {
     getAll: () => ipcRenderer.invoke('invoice:getAll'),
     generate: (orderId: number, tanggalInvoice?: string) =>
       ipcRenderer.invoke('invoice:generate', orderId, tanggalInvoice),
+    print: (invoiceId: number) => ipcRenderer.invoke('invoice:print', invoiceId),
     downloadPdf: (invoiceId: number) => ipcRenderer.invoke('invoice:downloadPdf', invoiceId)
   },
   database: {

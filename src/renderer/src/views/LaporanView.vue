@@ -434,13 +434,15 @@ const restoreDatabase = async (event: Event) => {
         if (Array.isArray(backup.orders)) {
           for (const ord of backup.orders) {
             await db.run(
-              `INSERT INTO orders (id, kode_pesanan, nama_pemesan, tanggal_pesanan, catatan, total, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+              `INSERT INTO orders (id, kode_pesanan, nama_pemesan, tanggal_pesanan, catatan, biaya_tambahan, keterangan_tambahan, total, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
               [
                 ord.id,
                 ord.kode_pesanan,
                 ord.nama_pemesan,
                 ord.tanggal_pesanan,
                 ord.catatan || '',
+                ord.biaya_tambahan || 0,
+                ord.keterangan_tambahan || '',
                 ord.total || 0,
                 ord.created_at || new Date().toISOString(),
                 ord.updated_at || new Date().toISOString()

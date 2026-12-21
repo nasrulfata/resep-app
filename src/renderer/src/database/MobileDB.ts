@@ -193,6 +193,8 @@ const runMigrations = async (database: SQLiteDBConnection) => {
       nama_pemesan TEXT NOT NULL,
       tanggal_pesanan TEXT NOT NULL,
       catatan TEXT,
+      biaya_tambahan REAL NOT NULL DEFAULT 0,
+      keterangan_tambahan TEXT DEFAULT '',
       total REAL NOT NULL DEFAULT 0,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
@@ -231,6 +233,8 @@ const runMigrations = async (database: SQLiteDBConnection) => {
   try { await database.execute("ALTER TABLE resep ADD COLUMN keuntungan REAL DEFAULT 0") } catch(e){}
   try { await database.execute("ALTER TABLE resep ADD COLUMN hpp REAL DEFAULT 0") } catch(e){}
   try { await database.execute("ALTER TABLE bahan_resep ADD COLUMN jenis TEXT DEFAULT 'bahan'") } catch(e){}
+  try { await database.execute("ALTER TABLE orders ADD COLUMN biaya_tambahan REAL DEFAULT 0") } catch(e){}
+  try { await database.execute("ALTER TABLE orders ADD COLUMN keterangan_tambahan TEXT DEFAULT ''") } catch(e){}
 };
 
 export const getDB = () => {

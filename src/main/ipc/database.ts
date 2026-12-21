@@ -168,8 +168,8 @@ export function registerDatabaseIPC() {
         // 7. Insert orders & order_items
         if (Array.isArray(backup.orders)) {
           const insertOrder = db.prepare(`
-            INSERT INTO orders (id, kode_pesanan, nama_pemesan, tanggal_pesanan, catatan, total, created_at, updated_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO orders (id, kode_pesanan, nama_pemesan, tanggal_pesanan, catatan, biaya_tambahan, keterangan_tambahan, total, created_at, updated_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
           `)
           const insertOrderItem = db.prepare(`
             INSERT INTO order_items (id, order_id, product_id, nama_produk, harga, jumlah, subtotal)
@@ -182,6 +182,8 @@ export function registerDatabaseIPC() {
               ord.nama_pemesan,
               ord.tanggal_pesanan,
               ord.catatan || '',
+              ord.biaya_tambahan || 0,
+              ord.keterangan_tambahan || '',
               ord.total || 0,
               ord.created_at || new Date().toISOString(),
               ord.updated_at || new Date().toISOString()
