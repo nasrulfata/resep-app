@@ -3,8 +3,10 @@ import { ref, computed, onMounted, watch } from 'vue'
 import { useInvoiceStore, type Invoice } from '../stores/invoice'
 import { useOrderStore } from '../stores/order'
 import { Capacitor } from '@capacitor/core'
-import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
+import { Filesystem, Directory } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
+import icahLogo from '../assets/icah-logo.png'
+import { generateInvoicePdfBytes, uint8ArrayToBase64 } from '../utils/invoicePdf'
 
 const invoiceStore = useInvoiceStore()
 const orderStore = useOrderStore()
@@ -118,21 +120,6 @@ const closeDetail = () => {
   selectedInvoice.value = null
 }
 
-const buildMobileInvoiceHtml = (inv: Invoice) => {
-  const items = inv.items || []
-  const totalQty = items.reduce((s, it) => s + Number(it.jumlah || 0), 0)
-  const itemsSub = items.reduce((s, it) => s + Number(it.subtotal || 0), 0)
-  const extra = Number(inv.biaya_tambahan || 0)
-  const rows = items
-    .map(
-      (it, i) =>
-        `<tr><td style="text-align:center;color:#475569">${i + 1}</td><td style="font-weight:600;color:#172D4D">${it.nama_produk}</td><td style="text-align:right;color:#334155">${formatRupiah(it.harga)}</td><td style="text-align:center;color:#334155">${it.jumlah}</td><td style="text-align:right;font-weight:700;color:#172D4D">${formatRupiah(it.subtotal)}</td></tr>`
-    )
-    .join('')
-
-  return `<!DOCTYPE html><html><head><meta charset="UTF-8"><title>${inv.nomor_invoice} - ICAH's Homemade</title><style>@page{size:A4 portrait;margin:14mm}body{font-family:Arial,sans-serif;padding:20px 24px;color:#1e293b;background:#fff}table{width:100%;border-collapse:collapse;margin:16px 0}th{background:#172D4D;color:#fff;padding:10px;text-align:left;font-size:12px}td{padding:10px;border-bottom:1px solid #e2e8f0;font-size:13px}.box{background:#f4f6f9;padding:12px 16px;border-radius:8px;border:1px solid #e2e8f0}</style></head><body><div style="display:flex;justify-content:space-between;border-bottom:3px solid #172D4D;padding-bottom:14px;margin-bottom:18px"><div><h2 style="margin:0;color:#172D4D">ICAH's Homemade</h2><p style="margin:2px 0 0;color:#64748b;font-size:12px">Homemade Quality &amp; Freshly Made</p></div><div style="text-align:right"><h1 style="margin:0;color:#172D4D;letter-spacing:2px">INVOICE</h1><div style="font-size:12px"><b>No. Invoice:</b> ${inv.nomor_invoice}<br/><b>Tanggal Invoice:</b> ${formatTanggalIndo(inv.tanggal_invoice)}<br/><b>ID Pesanan:</b> ${inv.kode_pesanan}</div></div></div><div class="box" style="display:flex;justify-content:space-between;margin-bottom:18px"><div><b>Nama Pemesan:</b> ${inv.nama_pemesan}<br/><b>ID Pesanan:</b> ${inv.kode_pesanan}</div><div style="text-align:right"><b>Hari Pesanan:</b> ${getHariIndonesia(inv.tanggal_pesanan)}<br/><b>Tanggal Pesanan:</b> ${formatTanggalIndo(inv.tanggal_pesanan)}</div></div><table><thead><tr><th>No.</th><th>Nama Produk</th><th style="text-align:right">Harga Satuan</th><th style="text-align:center">Jumlah Item</th><th style="text-align:right">Subtotal</th></tr></thead><tbody>${rows}</tbody></table><div class="box" style="width:290px;margin-left:auto"><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>Total Jumlah Item</span><b>${totalQty} item</b></div><div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>Subtotal Produk</span><b>${formatRupiah(itemsSub)}</b></div>${extra > 0 ? `<div style="display:flex;justify-content:space-between;margin-bottom:6px"><span>${inv.keterangan_tambahan || 'Biaya Kardus / Tambahan'}</span><b>${formatRupiah(extra)}</b></div>` : ''}<div style="display:flex;justify-content:space-between;border-top:2px solid #172D4D;padding-top:8px;font-weight:800;color:#172D4D;font-size:15px"><span>Total Seluruh Pesanan</span><span>${formatRupiah(inv.total)}</span></div></div><div class="box" style="margin-top:16px;border-left:4px solid #172D4D"><b>Catatan:</b> ${inv.catatan || '-'}</div><p style="text-align:center;color:#64748b;font-size:12px;margin-top:28px;font-style:italic">Terima kasih telah memesan di ICAH's Homemade. Made with Love.</p></body></html>`
-}
-
 const printInvoice = async (inv?: Invoice | null) => {
   const target = inv || selectedInvoice.value
   if (!target?.id) return
@@ -167,29 +154,40 @@ const downloadPdf = async (inv: Invoice) => {
       return
     }
     if (res?.fallbackPrint) {
+      const pdfBytes = await generateInvoicePdfBytes(inv, icahLogo)
+      const filename = `${inv.nomor_invoice}.pdf`
       const platform = Capacitor.getPlatform()
       if (platform !== 'web') {
-        const html = buildMobileInvoiceHtml(inv)
-        const filename = `${inv.nomor_invoice}.html`
+        const base64Pdf = uint8ArrayToBase64(pdfBytes)
         const writeResult = await Filesystem.writeFile({
           path: filename,
-          data: html,
-          directory: Directory.Documents,
-          encoding: Encoding.UTF8
+          data: base64Pdf,
+          directory: Directory.Documents
         })
-        await Share.share({
-          title: `Invoice ${inv.nomor_invoice}`,
-          text: `Invoice ${inv.nomor_invoice} - ${inv.nama_pemesan}`,
-          url: writeResult.uri,
-          dialogTitle: 'Simpan / Bagikan Invoice'
-        })
+        try {
+          await Share.share({
+            title: `Invoice ${inv.nomor_invoice}`,
+            text: `Invoice ${inv.nomor_invoice} - ${inv.nama_pemesan}`,
+            url: writeResult.uri,
+            dialogTitle: 'Simpan / Bagikan Invoice PDF'
+          })
+        } catch {
+          // ignore if share dismissed
+        }
+        alert(`File PDF tersimpan di Documents sebagai ${filename}`)
         return
       }
-      if (!showDetailModal.value) {
-        selectedInvoice.value = inv
-        showDetailModal.value = true
-      }
-      setTimeout(() => window.print(), 200)
+
+      const blob = new Blob([pdfBytes.buffer as ArrayBuffer], { type: 'application/pdf' })
+      const url = URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = filename
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+      return
     } else if (!res?.canceled) {
       alert('Gagal mengunduh PDF: ' + (res?.message || 'Unknown error'))
     }
@@ -372,7 +370,7 @@ const downloadPdf = async (inv: Invoice) => {
             <div class="inv-brand-wrap">
               <img
                 v-if="!logoFallbackVisible"
-                src="https://chatgpt.com/s/m_6b290ebadd50819189fd60c304301086"
+                :src="icahLogo"
                 alt="ICAH's Homemade Logo"
                 class="inv-brand-logo"
                 @error="logoFallbackVisible = true"
@@ -708,12 +706,14 @@ const downloadPdf = async (inv: Invoice) => {
 }
 
 .inv-brand-logo {
-  width: 56px;
   height: 56px;
-  border-radius: 12px;
-  object-fit: cover;
+  width: auto;
+  max-width: 110px;
+  border-radius: 10px;
+  object-fit: contain;
+  background: #ffffff;
+  padding: 2px;
   border: 1px solid #e2e8f0;
-  background: #f4f6f9;
 }
 
 .inv-brand-fallback {

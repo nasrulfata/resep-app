@@ -1,6 +1,20 @@
 import { ipcMain, BrowserWindow, dialog } from 'electron'
 import fs from 'node:fs/promises'
+import fsSync from 'node:fs'
+import icahLogoPath from '../../../resources/icah-logo.png?asset'
 import InvoiceRepository from '../database/repositories/InvoiceRepository'
+
+let cachedLogoDataUrl = ''
+function getLogoDataUrl(): string {
+  if (cachedLogoDataUrl) return cachedLogoDataUrl
+  try {
+    const buf = fsSync.readFileSync(icahLogoPath)
+    cachedLogoDataUrl = `data:image/png;base64,${buf.toString('base64')}`
+  } catch {
+    cachedLogoDataUrl = ''
+  }
+  return cachedLogoDataUrl
+}
 
 function formatRupiah(value: number): string {
   return 'Rp' + Math.round(value || 0).toLocaleString('id-ID')
@@ -93,12 +107,14 @@ function buildInvoiceHtml(inv: NonNullable<ReturnType<typeof InvoiceRepository.f
       gap: 14px;
     }
     .brand-logo {
-      width: 56px;
       height: 56px;
-      border-radius: 12px;
-      object-fit: cover;
+      width: auto;
+      max-width: 110px;
+      border-radius: 10px;
+      object-fit: contain;
       border: 1px solid #e2e8f0;
-      background: #f4f6f9;
+      background: #ffffff;
+      padding: 2px;
     }
     .brand-fallback {
       display: none;
@@ -227,13 +243,11 @@ function buildInvoiceHtml(inv: NonNullable<ReturnType<typeof InvoiceRepository.f
 <body>
   <div class="header">
     <div class="brand-wrap">
-      <img
-        src="https://chatgpt.com/s/m_6b290ebadd50819189fd60c304301086"
-        alt="ICAH's Homemade"
-        class="brand-logo"
-        onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';"
-      />
-      <div class="brand-fallback">IH</div>
+      ${
+        getLogoDataUrl()
+          ? `<img src="${getLogoDataUrl()}" alt="ICAH's Homemade" class="brand-logo" />`
+          : `<div class="brand-fallback" style="display:flex;">IH</div>`
+      }
       <div>
         <h2 class="brand-name">ICAH's Homemade</h2>
         <p class="brand-tagline">Homemade Quality &amp; Freshly Made</p>
