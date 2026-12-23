@@ -1,6 +1,14 @@
 import { defineStore } from 'pinia'
 import { getDB } from '../database/MobileDB'
-import type { OrderItem } from './order'
+
+export interface InvoiceItem {
+  id?: number
+  product_id?: number
+  nama_produk: string
+  harga: number
+  jumlah: number
+  subtotal: number
+}
 
 export interface Invoice {
   id?: number
@@ -14,7 +22,7 @@ export interface Invoice {
   catatan?: string
   biaya_tambahan?: number
   keterangan_tambahan?: string
-  items?: OrderItem[]
+  items?: InvoiceItem[]
   created_at?: string
   updated_at?: string
 }
@@ -52,14 +60,18 @@ export const useInvoiceStore = defineStore('invoice', {
           const res = await db.query(`
             SELECT
               i.*,
-              o.kode_pesanan,
-              o.nama_pemesan,
-              o.tanggal_pesanan,
-              o.catatan,
-              o.biaya_tambahan,
-              o.keterangan_tambahan
+              p.kode_pesanan,
+              p.nama_pemesan,
+              p.tanggal_pesanan,
+              p.catatan,
+              p.biaya_tambahan,
+              p.keterangan_tambahan,
+              p.resep_id,
+              p.nama_resep,
+              p.harga_satuan,
+              p.jumlah
             FROM invoices i
-            INNER JOIN orders o ON o.id = i.order_id
+            INNER JOIN pesanan p ON p.id = i.pesanan_id
             ORDER BY i.id DESC
           `)
           const rows = (res.values as any[]) || []
@@ -67,16 +79,37 @@ export const useInvoiceStore = defineStore('invoice', {
 
           for (const r of rows) {
             const itemsRes = await db.query(
-              'SELECT * FROM order_items WHERE order_id = ? ORDER BY id ASC',
-              [r.order_id]
+              'SELECT * FROM pesanan_items WHERE pesanan_id = ? ORDER BY id ASC',
+              [r.pesanan_id]
             )
+            const rawItems = (itemsRes.values as any[]) || []
+            const mappedItems: InvoiceItem[] =
+              rawItems.length > 0
+                ? rawItems.map((it) => ({
+                    id: it.id,
+                    product_id: it.resep_id,
+                    nama_produk: it.nama_resep,
+                    harga: Number(it.harga_satuan) || 0,
+                    jumlah: Number(it.jumlah) || 1,
+                    subtotal: Number(it.subtotal) || 0
+                  }))
+                : [
+                    {
+                      product_id: r.resep_id,
+                      nama_produk: r.nama_resep,
+                      harga: Number(r.harga_satuan) || 0,
+                      jumlah: Number(r.jumlah) || 1,
+                      subtotal: (Number(r.harga_satuan) || 0) * (Number(r.jumlah) || 1)
+                    }
+                  ]
+
             loaded.push({
               id: r.id,
               nomor_invoice: r.nomor_invoice,
-              order_id: r.order_id,
+              order_id: r.pesanan_id,
               tanggal_invoice: r.tanggal_invoice,
               total: Number(r.total) || 0,
-              kode_pesanan: r.kode_pesanan,
+              kode_pesanan: r.kode_pesanan || `ORD-${String(r.pesanan_id).padStart(4, '0')}`,
               nama_pemesan: r.nama_pemesan,
               tanggal_pesanan: r.tanggal_pesanan,
               catatan: r.catatan || '',
@@ -84,15 +117,7 @@ export const useInvoiceStore = defineStore('invoice', {
               keterangan_tambahan: r.keterangan_tambahan || '',
               created_at: r.created_at,
               updated_at: r.updated_at,
-              items: ((itemsRes.values as any[]) || []).map((it) => ({
-                id: it.id,
-                order_id: it.order_id,
-                product_id: it.product_id,
-                nama_produk: it.nama_produk,
-                harga: Number(it.harga) || 0,
-                jumlah: Number(it.jumlah) || 1,
-                subtotal: Number(it.subtotal) || 0
-              }))
+              items: mappedItems
             })
           }
           this.items = loaded
@@ -104,40 +129,47 @@ export const useInvoiceStore = defineStore('invoice', {
       }
     },
 
-    async generateInvoice(orderId: number, tanggalInvoice?: string) {
+    async generateInvoice(pesananId: number, tanggalInvoice?: string) {
       try {
         const api = getApi()
         let newInvoice: Invoice
 
         if (api?.invoice?.generate) {
-          const res = await api.invoice.generate(orderId, tanggalInvoice)
+          const res = await api.invoice.generate(pesananId, tanggalInvoice)
           if (!res.success) throw new Error(res.message)
           newInvoice = res.data
         } else {
           const db = getDB()
-          const existing = await db.query('SELECT id FROM invoices WHERE order_id = ?', [orderId])
+          const existing = await db.query('SELECT id FROM invoices WHERE pesanan_id = ?', [pesananId])
           if (existing.values && existing.values.length > 0) {
             throw new Error('Pesanan ini sudah memiliki invoice')
           }
 
-          const itemsRes = await db.query('SELECT * FROM order_items WHERE order_id = ?', [orderId])
+          const pRes = await db.query('SELECT * FROM pesanan WHERE id = ?', [pesananId])
+          const pesanan = pRes.values?.[0]
+          if (!pesanan) throw new Error('Pesanan tidak ditemukan')
+
+          const itemsRes = await db.query('SELECT * FROM pesanan_items WHERE pesanan_id = ?', [
+            pesananId
+          ])
           const items = (itemsRes.values as any[]) || []
-          if (items.length === 0) throw new Error('Pesanan tidak memiliki detail produk')
 
-          const orderRes = await db.query('SELECT biaya_tambahan FROM orders WHERE id = ?', [orderId])
-          const biayaTambahan = Number(orderRes.values?.[0]?.biaya_tambahan || 0)
+          const itemsSubtotal =
+            items.length > 0
+              ? items.reduce((sum, it) => sum + Number(it.harga_satuan) * Number(it.jumlah), 0)
+              : Number(pesanan.harga_satuan || 0) * Number(pesanan.jumlah || 1)
 
-          const validatedTotal =
-            items.reduce((sum, it) => sum + Number(it.harga) * Number(it.jumlah), 0) +
-            biayaTambahan
+          const biayaTambahan = Number(pesanan.biaya_tambahan || 0)
+          const validatedTotal = itemsSubtotal + biayaTambahan
+
           const maxRes = await db.query('SELECT MAX(id) as maxId FROM invoices')
           const nextNum = ((maxRes.values?.[0]?.maxId as number) || 0) + 1
           const nomorInvoice = `INV-${String(nextNum).padStart(4, '0')}`
           const tglInv = tanggalInvoice || new Date().toISOString().split('T')[0]
 
           await db.run(
-            `INSERT INTO invoices (nomor_invoice, order_id, tanggal_invoice, total) VALUES (?, ?, ?, ?)`,
-            [nomorInvoice, orderId, tglInv, validatedTotal]
+            `INSERT INTO invoices (nomor_invoice, pesanan_id, tanggal_invoice, total) VALUES (?, ?, ?, ?)`,
+            [nomorInvoice, pesananId, tglInv, validatedTotal]
           )
 
           await this.fetchInvoices()

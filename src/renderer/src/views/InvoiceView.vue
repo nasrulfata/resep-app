@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
 import { useInvoiceStore, type Invoice } from '../stores/invoice'
-import { useOrderStore } from '../stores/order'
+import { usePesananStore } from '../stores/pesanan'
 import { Capacitor } from '@capacitor/core'
 import { Filesystem, Directory } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
@@ -9,7 +9,7 @@ import icahLogo from '../assets/icah-logo.png'
 import { generateInvoicePdfBytes, uint8ArrayToBase64 } from '../utils/invoicePdf'
 
 const invoiceStore = useInvoiceStore()
-const orderStore = useOrderStore()
+const pesananStore = usePesananStore()
 
 const selectedOrderId = ref<number>(0)
 const tanggalInvoiceInput = ref(new Date().toISOString().split('T')[0])
@@ -27,7 +27,7 @@ const printingInv = ref(false)
 onMounted(async () => {
   await Promise.all([
     invoiceStore.fetchInvoices(),
-    orderStore.fetchOrders()
+    pesananStore.fetchPesanan()
   ])
 })
 
@@ -101,7 +101,7 @@ const handleGenerateInvoice = async () => {
   }
   try {
     const inv = await invoiceStore.generateInvoice(selectedOrderId.value, tanggalInvoiceInput.value)
-    await orderStore.fetchOrders()
+    await pesananStore.fetchPesanan()
     selectedOrderId.value = 0
     alert(`Invoice ${inv.nomor_invoice} berhasil dibuat!`)
     openDetail(inv)
@@ -204,8 +204,9 @@ const downloadPdf = async (inv: Invoice) => {
     <div class="no-print">
       <div class="page-header">
         <div>
+          <span class="eyebrow">Tagihan &amp; Dokumen PDF</span>
           <h1>📄 Invoice</h1>
-          <p class="subtitle">Generate, lihat detail, cetak, dan download PDF tagihan berdasarkan pesanan</p>
+          <p class="subtitle">Generate, lihat detail, cetak, dan download PDF tagihan resmi ICAH's Homemade</p>
         </div>
       </div>
 
@@ -215,8 +216,8 @@ const downloadPdf = async (inv: Invoice) => {
         <div class="generate-row">
           <select v-model.number="selectedOrderId" class="order-select">
             <option :value="0" disabled>-- Pilih Pesanan (yang belum memiliki invoice) --</option>
-            <option v-for="o in orderStore.ordersWithoutInvoice" :key="o.id" :value="o.id">
-              {{ o.kode_pesanan }} - {{ o.nama_pemesan }} ({{ formatTanggalIndo(o.tanggal_pesanan) }} | {{ formatRupiah(o.total) }})
+            <option v-for="p in pesananStore.pesananWithoutInvoice" :key="p.id" :value="p.id">
+              {{ p.kodePesanan }} - {{ p.namaPemesan }} ({{ formatTanggalIndo(p.tanggalPesanan) }} | {{ formatRupiah(p.totalHarga) }})
             </option>
           </select>
           <input v-model="tanggalInvoiceInput" type="date" class="date-input" />
@@ -228,8 +229,8 @@ const downloadPdf = async (inv: Invoice) => {
             + Generate Invoice
           </button>
         </div>
-        <p v-if="orderStore.ordersWithoutInvoice.length === 0" class="hint-text">
-          Semua pesanan yang ada sudah memiliki invoice. Buat pesanan baru di menu Pesanan terlebih dahulu.
+        <p v-if="pesananStore.pesananWithoutInvoice.length === 0" class="hint-text">
+          Semua pesanan yang ada sudah memiliki invoice. Buat pesanan baru di menu Pesanan &amp; Jadwal terlebih dahulu.
         </p>
       </div>
 
@@ -469,17 +470,28 @@ const downloadPdf = async (inv: Invoice) => {
   align-items: center;
   margin-bottom: 1.25rem;
 }
-.page-header h1 { margin: 0; color: #1e293b; font-size: clamp(1.35rem, 4vw, 1.75rem); }
+.eyebrow {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #4f46e5;
+  margin-bottom: 0.2rem;
+}
+.page-header h1 { margin: 0; color: #172D4D; font-size: clamp(1.4rem, 4vw, 1.85rem); font-weight: 800; }
 .subtitle { margin: 0.25rem 0 0; color: #64748b; font-size: 0.9rem; }
 
 .generate-card {
-  background: linear-gradient(135deg, #eef2ff 0%, #f8fafc 100%);
-  border: 1px solid #c7d2fe;
+  background: linear-gradient(135deg, #f4f6f9 0%, #ffffff 100%);
+  border: 1px solid #cbd5e1;
+  border-left: 5px solid #172D4D;
   border-radius: 16px;
-  padding: 1.2rem;
+  padding: 1.25rem;
   margin-bottom: 1.25rem;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
 }
-.generate-card h3 { margin: 0 0 0.85rem; color: #312e81; font-size: 1rem; }
+.generate-card h3 { margin: 0 0 0.85rem; color: #172D4D; font-size: 1rem; font-weight: 700; }
 
 .generate-row {
   display: flex;
@@ -637,11 +649,11 @@ const downloadPdf = async (inv: Invoice) => {
   border: none;
 }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-primary { background: #4338ca; color: white; }
-.btn-primary:hover:not(:disabled) { background: #3730a3; }
+.btn-primary { background: #172D4D; color: white; }
+.btn-primary:hover:not(:disabled) { background: #1e3a63; }
 .btn-secondary { background: #f1f5f9; color: #475569; }
-.btn-outline { background: white; border: 1px solid #4338ca; color: #4338ca; }
-.btn-outline:hover { background: #eef2ff; }
+.btn-outline { background: white; border: 1px solid #172D4D; color: #172D4D; }
+.btn-outline:hover { background: #f4f6f9; }
 .btn-sm { padding: 0.4rem 0.8rem; font-size: 0.8rem; }
 
 .modal-overlay {

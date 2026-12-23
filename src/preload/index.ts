@@ -33,18 +33,6 @@ const api = {
     update: (id: number, data: any) => ipcRenderer.invoke('pesanan:update', id, data),
     delete: (id: number) => ipcRenderer.invoke('pesanan:delete', id)
   },
-  product: {
-    getAll: () => ipcRenderer.invoke('product:getAll'),
-    create: (data: any) => ipcRenderer.invoke('product:create', data),
-    update: (id: number, data: any) => ipcRenderer.invoke('product:update', id, data),
-    delete: (id: number) => ipcRenderer.invoke('product:delete', id)
-  },
-  order: {
-    getAll: () => ipcRenderer.invoke('order:getAll'),
-    create: (data: any) => ipcRenderer.invoke('order:create', data),
-    update: (id: number, data: any) => ipcRenderer.invoke('order:update', id, data),
-    delete: (id: number) => ipcRenderer.invoke('order:delete', id)
-  },
   invoice: {
     getAll: () => ipcRenderer.invoke('invoice:getAll'),
     generate: (orderId: number, tanggalInvoice?: string) =>

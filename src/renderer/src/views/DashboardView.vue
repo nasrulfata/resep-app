@@ -86,7 +86,11 @@ const stats = computed(() => ({
       <div class="action-buttons">
         <router-link to="/pesanan" class="action-btn">
           <span class="icon">🛒</span>
-          <span class="text">Kelola Pesanan</span>
+          <span class="text">Pesanan &amp; Jadwal</span>
+        </router-link>
+        <router-link to="/invoice" class="action-btn">
+          <span class="icon">📄</span>
+          <span class="text">Invoice</span>
         </router-link>
         <router-link to="/resep/create" class="action-btn">
           <span class="icon">📝</span>
@@ -189,9 +193,9 @@ const stats = computed(() => ({
   margin-bottom: 1.5rem;
   padding: 1.6rem 1.8rem;
   border-radius: 20px;
-  background: linear-gradient(135deg, #4338ca 0%, #7c3aed 60%, #ec4899 100%);
+  background: linear-gradient(135deg, #172D4D 0%, #1e3a63 60%, #334155 100%);
   color: white;
-  box-shadow: 0 18px 40px rgba(99, 102, 241, 0.24);
+  box-shadow: 0 14px 32px rgba(23, 45, 77, 0.22);
 }
 
 .welcome h1 {
@@ -286,13 +290,13 @@ const stats = computed(() => ({
   justify-content: center;
   gap: 0.5rem;
   padding: 1rem;
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+  background: linear-gradient(135deg, #172D4D 0%, #254778 100%);
   color: white;
   border-radius: 14px;
   text-decoration: none;
   transition: all 0.3s;
   text-align: center;
-  box-shadow: 0 10px 24px rgba(99, 102, 241, 0.2);
+  box-shadow: 0 8px 20px rgba(23, 45, 77, 0.18);
 }
 
 .action-btn:hover {

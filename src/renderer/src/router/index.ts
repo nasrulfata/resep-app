@@ -5,8 +5,6 @@ import LoginView from '../views/LoginView.vue'
 import DashboardView from '../views/DashboardView.vue'
 import AdminLayout from '../layouts/AdminLayout.vue'
 import PesananView from '../views/PesananView.vue'
-import ProductView from '../views/ProductView.vue'
-import OrderView from '../views/OrderView.vue'
 import InvoiceView from '../views/InvoiceView.vue'
 import BarangView from '../views/BarangView.vue'
 import ResepCreateView from '../views/ResepCreateView.vue'
@@ -27,8 +25,6 @@ const router = createRouter({
       children: [
         { path: 'dashboard', component: DashboardView },
         { path: 'pesanan', component: PesananView },
-        { path: 'produk', component: ProductView },
-        { path: 'orders', component: OrderView },
         { path: 'invoice', component: InvoiceView },
         { path: 'barang', component: BarangView },
         { path: 'resep/create', component: ResepCreateView },

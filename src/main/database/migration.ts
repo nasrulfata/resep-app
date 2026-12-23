@@ -93,12 +93,15 @@ export function runMigration() {
 
     CREATE TABLE IF NOT EXISTS pesanan (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kode_pesanan TEXT,
       nama_pemesan TEXT NOT NULL,
       no_telp TEXT,
       resep_id INTEGER NOT NULL,
       nama_resep TEXT NOT NULL,
       jumlah INTEGER NOT NULL DEFAULT 1,
       harga_satuan REAL NOT NULL,
+      biaya_tambahan REAL NOT NULL DEFAULT 0,
+      keterangan_tambahan TEXT DEFAULT '',
       total_harga REAL NOT NULL,
       hpp REAL NOT NULL,
       total_hpp REAL NOT NULL,
@@ -113,6 +116,20 @@ export function runMigration() {
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY(resep_id) REFERENCES resep(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS pesanan_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      pesanan_id INTEGER NOT NULL,
+      resep_id INTEGER NOT NULL,
+      nama_resep TEXT NOT NULL,
+      harga_satuan REAL NOT NULL DEFAULT 0,
+      hpp REAL NOT NULL DEFAULT 0,
+      jumlah INTEGER NOT NULL DEFAULT 1,
+      subtotal REAL NOT NULL DEFAULT 0,
+      subtotal_hpp REAL NOT NULL DEFAULT 0,
+      FOREIGN KEY(pesanan_id) REFERENCES pesanan(id) ON DELETE CASCADE,
+      FOREIGN KEY(resep_id) REFERENCES resep(id) ON DELETE RESTRICT
     );
 
     CREATE TABLE IF NOT EXISTS products (
@@ -163,6 +180,24 @@ export function runMigration() {
     );
   `)
 
+  // Migrate invoices table to link to pesanan(id) if needed
+  const invCols = db.prepare("PRAGMA table_info(invoices)").all() as { name: string }[]
+  if (invCols.length > 0 && !invCols.some((c) => c.name === 'pesanan_id')) {
+    db.exec('DROP TABLE IF EXISTS invoices')
+  }
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS invoices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nomor_invoice TEXT UNIQUE NOT NULL,
+      pesanan_id INTEGER UNIQUE NOT NULL,
+      tanggal_invoice TEXT NOT NULL,
+      total REAL NOT NULL DEFAULT 0,
+      created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(pesanan_id) REFERENCES pesanan(id) ON DELETE RESTRICT
+    );
+  `)
+
   // Run ALTER TABLE for existing databases
   try { db.exec("ALTER TABLE barang ADD COLUMN jenis TEXT DEFAULT 'bahan'") } catch(e){}
   try { db.exec("ALTER TABLE resep ADD COLUMN overhead REAL DEFAULT 0") } catch(e){}
@@ -171,8 +206,9 @@ export function runMigration() {
   try { db.exec("ALTER TABLE resep ADD COLUMN keuntungan REAL DEFAULT 0") } catch(e){}
   try { db.exec("ALTER TABLE resep ADD COLUMN hpp REAL DEFAULT 0") } catch(e){}
   try { db.exec("ALTER TABLE bahan_resep ADD COLUMN jenis TEXT DEFAULT 'bahan'") } catch(e){}
-  try { db.exec("ALTER TABLE orders ADD COLUMN biaya_tambahan REAL DEFAULT 0") } catch(e){}
-  try { db.exec("ALTER TABLE orders ADD COLUMN keterangan_tambahan TEXT DEFAULT ''") } catch(e){}
+  try { db.exec("ALTER TABLE pesanan ADD COLUMN kode_pesanan TEXT") } catch(e){}
+  try { db.exec("ALTER TABLE pesanan ADD COLUMN biaya_tambahan REAL DEFAULT 0") } catch(e){}
+  try { db.exec("ALTER TABLE pesanan ADD COLUMN keterangan_tambahan TEXT DEFAULT ''") } catch(e){}
 
   console.log('Migration selesai')
 }

@@ -154,12 +154,15 @@ const runMigrations = async (database: SQLiteDBConnection) => {
 
     CREATE TABLE IF NOT EXISTS pesanan (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
+      kode_pesanan TEXT,
       nama_pemesan TEXT NOT NULL,
       no_telp TEXT,
       resep_id INTEGER NOT NULL,
       nama_resep TEXT NOT NULL,
       jumlah INTEGER NOT NULL DEFAULT 1,
       harga_satuan REAL NOT NULL,
+      biaya_tambahan REAL NOT NULL DEFAULT 0,
+      keterangan_tambahan TEXT DEFAULT '',
       total_harga REAL NOT NULL,
       hpp REAL NOT NULL,
       total_hpp REAL NOT NULL,
@@ -174,6 +177,20 @@ const runMigrations = async (database: SQLiteDBConnection) => {
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY(resep_id) REFERENCES resep(id)
+    );
+
+    CREATE TABLE IF NOT EXISTS pesanan_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      pesanan_id INTEGER NOT NULL,
+      resep_id INTEGER NOT NULL,
+      nama_resep TEXT NOT NULL,
+      harga_satuan REAL NOT NULL DEFAULT 0,
+      hpp REAL NOT NULL DEFAULT 0,
+      jumlah INTEGER NOT NULL DEFAULT 1,
+      subtotal REAL NOT NULL DEFAULT 0,
+      subtotal_hpp REAL NOT NULL DEFAULT 0,
+      FOREIGN KEY(pesanan_id) REFERENCES pesanan(id) ON DELETE CASCADE,
+      FOREIGN KEY(resep_id) REFERENCES resep(id) ON DELETE RESTRICT
     );
 
     CREATE TABLE IF NOT EXISTS products (
@@ -225,6 +242,28 @@ const runMigrations = async (database: SQLiteDBConnection) => {
   `;
   await database.execute(query);
 
+  // Ensure invoices table references pesanan(id)
+  try {
+    const invInfo = await database.query("PRAGMA table_info(invoices)");
+    const cols = (invInfo.values as any[]) || [];
+    if (cols.length > 0 && !cols.some((c: any) => c.name === 'pesanan_id')) {
+      await database.execute("DROP TABLE IF EXISTS invoices");
+    }
+  } catch (e) {}
+
+  await database.execute(`
+    CREATE TABLE IF NOT EXISTS invoices (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nomor_invoice TEXT UNIQUE NOT NULL,
+      pesanan_id INTEGER UNIQUE NOT NULL,
+      tanggal_invoice TEXT NOT NULL,
+      total REAL NOT NULL DEFAULT 0,
+      created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+      FOREIGN KEY(pesanan_id) REFERENCES pesanan(id) ON DELETE RESTRICT
+    );
+  `);
+
   // Run ALTER TABLE for existing mobile databases
   try { await database.execute("ALTER TABLE barang ADD COLUMN jenis TEXT DEFAULT 'bahan'") } catch(e){}
   try { await database.execute("ALTER TABLE resep ADD COLUMN overhead REAL DEFAULT 0") } catch(e){}
@@ -233,8 +272,9 @@ const runMigrations = async (database: SQLiteDBConnection) => {
   try { await database.execute("ALTER TABLE resep ADD COLUMN keuntungan REAL DEFAULT 0") } catch(e){}
   try { await database.execute("ALTER TABLE resep ADD COLUMN hpp REAL DEFAULT 0") } catch(e){}
   try { await database.execute("ALTER TABLE bahan_resep ADD COLUMN jenis TEXT DEFAULT 'bahan'") } catch(e){}
-  try { await database.execute("ALTER TABLE orders ADD COLUMN biaya_tambahan REAL DEFAULT 0") } catch(e){}
-  try { await database.execute("ALTER TABLE orders ADD COLUMN keterangan_tambahan TEXT DEFAULT ''") } catch(e){}
+  try { await database.execute("ALTER TABLE pesanan ADD COLUMN kode_pesanan TEXT") } catch(e){}
+  try { await database.execute("ALTER TABLE pesanan ADD COLUMN biaya_tambahan REAL DEFAULT 0") } catch(e){}
+  try { await database.execute("ALTER TABLE pesanan ADD COLUMN keterangan_tambahan TEXT DEFAULT ''") } catch(e){}
 };
 
 export const getDB = () => {

@@ -4,8 +4,6 @@ import { useResepStore } from '../stores/resep'
 import { useBarangStore } from '../stores/barang'
 import { usePenjualanStore } from '../stores/penjualan'
 import { usePesananStore } from '../stores/pesanan'
-import { useProductStore } from '../stores/product'
-import { useOrderStore } from '../stores/order'
 import { useInvoiceStore } from '../stores/invoice'
 import { getDB } from '../database/MobileDB'
 import { Capacitor } from '@capacitor/core'
@@ -15,8 +13,6 @@ const resepStore = useResepStore()
 const barangStore = useBarangStore()
 const penjualanStore = usePenjualanStore()
 const pesananStore = usePesananStore()
-const productStore = useProductStore()
-const orderStore = useOrderStore()
 const invoiceStore = useInvoiceStore()
 
 onMounted(async () => {
@@ -24,8 +20,6 @@ onMounted(async () => {
   await barangStore.fetchBarang()
   await penjualanStore.fetchPenjualan()
   await pesananStore.fetchPesanan()
-  await productStore.fetchProducts()
-  await orderStore.fetchOrders()
   await invoiceStore.fetchInvoices()
 })
 
@@ -181,8 +175,6 @@ const backupDatabase = async () => {
     barang: barangStore.items,
     penjualan: penjualanStore.items,
     pesanan: pesananStore.items,
-    products: productStore.items,
-    orders: orderStore.items,
     invoices: invoiceStore.items
   }
 
@@ -281,9 +273,7 @@ const restoreDatabase = async (event: Event) => {
         
         // Delete all existing data
         await db.run('DELETE FROM invoices')
-        await db.run('DELETE FROM order_items')
-        await db.run('DELETE FROM orders')
-        await db.run('DELETE FROM products')
+        await db.run('DELETE FROM pesanan_items')
         await db.run('DELETE FROM pesanan')
         await db.run('DELETE FROM penjualan')
         await db.run('DELETE FROM bahan_resep')
@@ -375,25 +365,28 @@ const restoreDatabase = async (event: Event) => {
           }
         }
 
-        // Insert pesanan
+        // Insert pesanan & pesanan_items
         if (Array.isArray(backup.pesanan)) {
           for (const item of backup.pesanan) {
             await db.run(`
               INSERT INTO pesanan (
-                id, nama_pemesan, no_telp, resep_id, nama_resep, jumlah, harga_satuan,
-                total_harga, hpp, total_hpp, keuntungan, tanggal_pesanan,
+                id, kode_pesanan, nama_pemesan, no_telp, resep_id, nama_resep, jumlah, harga_satuan,
+                biaya_tambahan, keterangan_tambahan, total_harga, hpp, total_hpp, keuntungan, tanggal_pesanan,
                 tanggal_kirim, waktu_kirim, status_produksi, status_pengiriman,
                 status_pembayaran, catatan, created_at, updated_at
               )
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             `, [
               item.id,
+              item.kodePesanan || item.kode_pesanan || `ORD-${String(item.id).padStart(4, '0')}`,
               item.namaPemesan || item.nama_pemesan,
               item.noTelp || item.no_telp || '',
               item.resepId || item.resep_id,
               item.namaResep || item.nama_resep,
               item.jumlah || 1,
               item.hargaSatuan || item.harga_satuan || 0,
+              item.biayaTambahan || item.biaya_tambahan || 0,
+              item.keteranganTambahan || item.keterangan_tambahan || '',
               item.totalHarga || item.total_harga || 0,
               item.hpp || 0,
               item.totalHpp || item.total_hpp || 0,
@@ -408,58 +401,20 @@ const restoreDatabase = async (event: Event) => {
               item.createdAt || item.created_at || new Date().toISOString(),
               item.updatedAt || item.updated_at || new Date().toISOString()
             ])
-          }
-        }
-
-        // Insert products
-        if (Array.isArray(backup.products)) {
-          for (const item of backup.products) {
-            await db.run(
-              `INSERT INTO products (id, nama_produk, deskripsi, harga, satuan, status, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-              [
-                item.id,
-                item.nama_produk,
-                item.deskripsi || '',
-                item.harga || 0,
-                item.satuan || 'pcs',
-                item.status || 'aktif',
-                item.created_at || new Date().toISOString(),
-                item.updated_at || new Date().toISOString()
-              ]
-            )
-          }
-        }
-
-        // Insert orders & order_items
-        if (Array.isArray(backup.orders)) {
-          for (const ord of backup.orders) {
-            await db.run(
-              `INSERT INTO orders (id, kode_pesanan, nama_pemesan, tanggal_pesanan, catatan, biaya_tambahan, keterangan_tambahan, total, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-              [
-                ord.id,
-                ord.kode_pesanan,
-                ord.nama_pemesan,
-                ord.tanggal_pesanan,
-                ord.catatan || '',
-                ord.biaya_tambahan || 0,
-                ord.keterangan_tambahan || '',
-                ord.total || 0,
-                ord.created_at || new Date().toISOString(),
-                ord.updated_at || new Date().toISOString()
-              ]
-            )
-            if (Array.isArray(ord.items)) {
-              for (const it of ord.items) {
+            if (Array.isArray(item.items)) {
+              for (const it of item.items) {
                 await db.run(
-                  `INSERT INTO order_items (id, order_id, product_id, nama_produk, harga, jumlah, subtotal) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                  `INSERT INTO pesanan_items (id, pesanan_id, resep_id, nama_resep, harga_satuan, hpp, jumlah, subtotal, subtotal_hpp) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                   [
                     it.id ?? null,
-                    ord.id,
-                    it.product_id,
-                    it.nama_produk,
-                    it.harga || 0,
+                    item.id,
+                    it.resepId || it.resep_id,
+                    it.namaResep || it.nama_resep,
+                    it.hargaSatuan || it.harga_satuan || 0,
+                    it.hpp || 0,
                     it.jumlah || 1,
-                    it.subtotal || 0
+                    it.subtotal || 0,
+                    it.subtotalHpp || it.subtotal_hpp || 0
                   ]
                 )
               }
@@ -471,11 +426,11 @@ const restoreDatabase = async (event: Event) => {
         if (Array.isArray(backup.invoices)) {
           for (const inv of backup.invoices) {
             await db.run(
-              `INSERT INTO invoices (id, nomor_invoice, order_id, tanggal_invoice, total, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+              `INSERT INTO invoices (id, nomor_invoice, pesanan_id, tanggal_invoice, total, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)`,
               [
                 inv.id,
                 inv.nomor_invoice,
-                inv.order_id,
+                inv.pesanan_id ?? inv.order_id,
                 inv.tanggal_invoice,
                 inv.total || 0,
                 inv.created_at || new Date().toISOString(),

@@ -1,5 +1,13 @@
 import { BaseRepository } from './BaseRepository'
-import type { OrderItem } from './OrderRepository'
+
+export interface InvoiceItem {
+  id?: number
+  product_id?: number
+  nama_produk: string
+  harga: number
+  jumlah: number
+  subtotal: number
+}
 
 export interface Invoice {
   id?: number
@@ -13,7 +21,7 @@ export interface Invoice {
   catatan?: string
   biaya_tambahan?: number
   keterangan_tambahan?: string
-  items?: OrderItem[]
+  items?: InvoiceItem[]
   created_at?: string
   updated_at?: string
 }
@@ -24,22 +32,26 @@ class InvoiceRepository extends BaseRepository {
       .prepare(`
         SELECT
           i.*,
-          o.kode_pesanan,
-          o.nama_pemesan,
-          o.tanggal_pesanan,
-          o.catatan,
-          o.biaya_tambahan,
-          o.keterangan_tambahan
+          p.kode_pesanan,
+          p.nama_pemesan,
+          p.tanggal_pesanan,
+          p.catatan,
+          p.biaya_tambahan,
+          p.keterangan_tambahan,
+          p.resep_id,
+          p.nama_resep,
+          p.harga_satuan,
+          p.jumlah
         FROM invoices i
-        INNER JOIN orders o ON o.id = i.order_id
+        INNER JOIN pesanan p ON p.id = i.pesanan_id
         ORDER BY i.id DESC
       `)
       .all() as any[]
 
-    const itemsStmt = this.db.prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id ASC')
+    const itemsStmt = this.db.prepare('SELECT * FROM pesanan_items WHERE pesanan_id = ? ORDER BY id ASC')
 
     return rows.map((r) => {
-      const items = itemsStmt.all(r.order_id) as any[]
+      const items = itemsStmt.all(r.pesanan_id) as any[]
       return this.mapRow(r, items)
     })
   }
@@ -49,22 +61,26 @@ class InvoiceRepository extends BaseRepository {
       .prepare(`
         SELECT
           i.*,
-          o.kode_pesanan,
-          o.nama_pemesan,
-          o.tanggal_pesanan,
-          o.catatan,
-          o.biaya_tambahan,
-          o.keterangan_tambahan
+          p.kode_pesanan,
+          p.nama_pemesan,
+          p.tanggal_pesanan,
+          p.catatan,
+          p.biaya_tambahan,
+          p.keterangan_tambahan,
+          p.resep_id,
+          p.nama_resep,
+          p.harga_satuan,
+          p.jumlah
         FROM invoices i
-        INNER JOIN orders o ON o.id = i.order_id
+        INNER JOIN pesanan p ON p.id = i.pesanan_id
         WHERE i.id = ?
       `)
       .get(id) as any
 
     if (!row) return undefined
     const items = this.db
-      .prepare('SELECT * FROM order_items WHERE order_id = ? ORDER BY id ASC')
-      .all(row.order_id) as any[]
+      .prepare('SELECT * FROM pesanan_items WHERE pesanan_id = ? ORDER BY id ASC')
+      .all(row.pesanan_id) as any[]
 
     return this.mapRow(row, items)
   }
@@ -82,55 +98,76 @@ class InvoiceRepository extends BaseRepository {
     return nomor
   }
 
-  generateFromOrder(orderId: number, tanggalInvoice?: string): Invoice {
-    const order = this.db
-      .prepare('SELECT * FROM orders WHERE id = ?')
-      .get(orderId) as any
+  generateFromOrder(pesananId: number, tanggalInvoice?: string): Invoice {
+    const pesanan = this.db
+      .prepare('SELECT * FROM pesanan WHERE id = ?')
+      .get(pesananId) as any
 
-    if (!order) {
+    if (!pesanan) {
       throw new Error('Pesanan tidak ditemukan')
     }
 
     const existingInv = this.db
-      .prepare('SELECT id FROM invoices WHERE order_id = ?')
-      .get(orderId) as any
+      .prepare('SELECT id FROM invoices WHERE pesanan_id = ?')
+      .get(pesananId) as any
 
     if (existingInv) {
       throw new Error('Pesanan ini sudah memiliki invoice')
     }
 
     const items = this.db
-      .prepare('SELECT * FROM order_items WHERE order_id = ?')
-      .all(orderId) as any[]
+      .prepare('SELECT * FROM pesanan_items WHERE pesanan_id = ?')
+      .all(pesananId) as any[]
 
-    if (items.length === 0) {
-      throw new Error('Pesanan tidak memiliki detail produk')
+    let itemsSubtotal = 0
+    if (items.length > 0) {
+      itemsSubtotal = items.reduce((sum, it) => sum + Number(it.harga_satuan) * Number(it.jumlah), 0)
+    } else {
+      itemsSubtotal = Number(pesanan.harga_satuan || 0) * Number(pesanan.jumlah || 1)
     }
 
-    // Revalidate total from order_items + biaya_tambahan in backend
-    const itemsSubtotal = items.reduce((sum, it) => sum + Number(it.harga) * Number(it.jumlah), 0)
-    const validatedTotal = itemsSubtotal + (Number(order.biaya_tambahan) || 0)
+    const validatedTotal = itemsSubtotal + (Number(pesanan.biaya_tambahan) || 0)
     const tglInvoice = tanggalInvoice || new Date().toISOString().split('T')[0]
     const nomorInvoice = this.generateNomorInvoice()
 
     const info = this.db
       .prepare(`
-        INSERT INTO invoices (nomor_invoice, order_id, tanggal_invoice, total)
+        INSERT INTO invoices (nomor_invoice, pesanan_id, tanggal_invoice, total)
         VALUES (?, ?, ?, ?)
       `)
-      .run(nomorInvoice, orderId, tglInvoice, validatedTotal)
+      .run(nomorInvoice, pesananId, tglInvoice, validatedTotal)
 
     return this.findById(info.lastInsertRowid as number)!
   }
 
   private mapRow(r: any, items: any[]): Invoice {
+    const mappedItems: InvoiceItem[] =
+      items.length > 0
+        ? items.map((it) => ({
+            id: it.id,
+            product_id: it.resep_id,
+            nama_produk: it.nama_resep,
+            harga: Number(it.harga_satuan) || 0,
+            jumlah: Number(it.jumlah) || 1,
+            subtotal: Number(it.subtotal) || 0
+          }))
+        : [
+            {
+              product_id: r.resep_id,
+              nama_produk: r.nama_resep,
+              harga: Number(r.harga_satuan) || 0,
+              jumlah: Number(r.jumlah) || 1,
+              subtotal: (Number(r.harga_satuan) || 0) * (Number(r.jumlah) || 1)
+            }
+          ]
+
     return {
       id: r.id,
       nomor_invoice: r.nomor_invoice,
-      order_id: r.order_id,
+      order_id: r.pesanan_id,
       tanggal_invoice: r.tanggal_invoice,
       total: Number(r.total) || 0,
-      kode_pesanan: r.kode_pesanan,
+      kode_pesanan: r.kode_pesanan || `ORD-${String(r.pesanan_id).padStart(4, '0')}`,
       nama_pemesan: r.nama_pemesan,
       tanggal_pesanan: r.tanggal_pesanan,
       catatan: r.catatan || '',
@@ -138,15 +175,7 @@ class InvoiceRepository extends BaseRepository {
       keterangan_tambahan: r.keterangan_tambahan || '',
       created_at: r.created_at,
       updated_at: r.updated_at,
-      items: items.map((it) => ({
-        id: it.id,
-        order_id: it.order_id,
-        product_id: it.product_id,
-        nama_produk: it.nama_produk,
-        harga: Number(it.harga) || 0,
-        jumlah: Number(it.jumlah) || 1,
-        subtotal: Number(it.subtotal) || 0
-      }))
+      items: mappedItems
     }
   }
 }

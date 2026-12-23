@@ -23,10 +23,8 @@ onMounted(() => {
 
 const menuItems = [
   { label: 'Dashboard', path: '/dashboard', icon: '📊', roles: ['admin', 'user'] },
-  { label: 'Master Produk', path: '/produk', icon: '🏷️', roles: ['admin', 'user'] },
-  { label: 'Pesanan', path: '/orders', icon: '🧾', roles: ['admin', 'user'] },
+  { label: 'Pesanan & Jadwal', path: '/pesanan', icon: '🛒', roles: ['admin', 'user'], badge: true },
   { label: 'Invoice', path: '/invoice', icon: '📄', roles: ['admin', 'user'] },
-  { label: 'Jadwal Pesanan', path: '/pesanan', icon: '🛒', roles: ['admin', 'user'], badge: true },
   { label: 'Master Barang', path: '/barang', icon: '📦', roles: ['admin', 'user'] },
   { label: 'Input Resep', path: '/resep/create', icon: '📝', roles: ['admin', 'user'] },
   { label: 'Daftar Resep', path: '/resep', icon: '📋', roles: ['admin', 'user'] },
@@ -94,14 +92,14 @@ watch(() => router.currentRoute.value.path, () => {
 }
 
 .sidebar {
-  width: 250px;
-  background: linear-gradient(135deg, #312e81 0%, #4338ca 45%, #7c3aed 100%);
+  width: 256px;
+  background: linear-gradient(180deg, #172D4D 0%, #1e3a63 60%, #0f172a 100%);
   color: white;
   display: flex;
   flex-direction: column;
   height: 100vh;
   overflow-y: auto;
-  box-shadow: 10px 0 30px rgba(49, 46, 129, 0.25);
+  box-shadow: 4px 0 24px rgba(15, 23, 42, 0.16);
   transition: width 0.3s ease, transform 0.3s ease;
   position: relative;
   z-index: 999;
