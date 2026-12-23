@@ -452,6 +452,27 @@ const downloadPdf = async (inv: Invoice) => {
             <strong>Catatan:</strong> {{ selectedInvoice.catatan || '-' }}
           </div>
 
+          <div
+            v-if="selectedInvoice.paymentInfo && (selectedInvoice.paymentInfo.nomorRekening || selectedInvoice.paymentInfo.namaBank || selectedInvoice.paymentInfo.fotoQris)"
+            class="inv-payment-box"
+          >
+            <div class="inv-payment-left">
+              <div class="inv-payment-title">INFORMASI PEMBAYARAN</div>
+              <div v-if="selectedInvoice.paymentInfo.namaBank || selectedInvoice.paymentInfo.nomorRekening" class="inv-payment-bank">
+                <div v-if="selectedInvoice.paymentInfo.namaBank"><strong>Bank:</strong> {{ selectedInvoice.paymentInfo.namaBank }}</div>
+                <div v-if="selectedInvoice.paymentInfo.nomorRekening">
+                  <strong>No. Rekening:</strong>
+                  <span class="inv-rek-num">{{ selectedInvoice.paymentInfo.nomorRekening }}</span>
+                </div>
+                <div v-if="selectedInvoice.paymentInfo.atasNama"><strong>Atas Nama:</strong> {{ selectedInvoice.paymentInfo.atasNama }}</div>
+              </div>
+            </div>
+            <div v-if="selectedInvoice.paymentInfo.fotoQris" class="inv-payment-qris">
+              <img :src="selectedInvoice.paymentInfo.fotoQris" alt="QRIS Pembayaran" class="inv-qris-img" />
+              <div class="inv-qris-caption">Scan QRIS</div>
+            </div>
+          </div>
+
           <div class="inv-footer">
             Terima kasih telah memesan di ICAH's Homemade. Made with Love.
           </div>
@@ -830,6 +851,39 @@ const downloadPdf = async (inv: Invoice) => {
   font-size: 0.85rem;
   color: #334155;
 }
+
+.inv-payment-box {
+  margin-top: 1.15rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  background: #f4f6f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 1rem 1.25rem;
+  flex-wrap: wrap;
+}
+.inv-payment-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #172D4D;
+  letter-spacing: 0.05em;
+  margin-bottom: 0.4rem;
+}
+.inv-payment-bank { font-size: 0.88rem; color: #334155; line-height: 1.6; }
+.inv-rek-num { font-weight: 800; color: #172D4D; margin-left: 0.25rem; font-size: 0.96rem; }
+.inv-payment-qris { text-align: center; flex-shrink: 0; }
+.inv-qris-img {
+  width: 112px;
+  height: 112px;
+  object-fit: contain;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  padding: 4px;
+}
+.inv-qris-caption { font-size: 0.72rem; color: #64748b; margin-top: 0.2rem; font-weight: 600; }
 
 .inv-footer {
   margin-top: 2rem;

@@ -28,6 +28,10 @@ export function runMigration() {
       perusahaan TEXT,
       jabatan TEXT,
       fotoProfil TEXT,
+      nama_bank TEXT DEFAULT '',
+      nomor_rekening TEXT DEFAULT '',
+      atas_nama TEXT DEFAULT '',
+      foto_qris TEXT DEFAULT '',
       created_at TEXT DEFAULT CURRENT_TIMESTAMP,
       updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
       FOREIGN KEY(user_id) REFERENCES users(id)
@@ -209,6 +213,10 @@ export function runMigration() {
   try { db.exec("ALTER TABLE pesanan ADD COLUMN kode_pesanan TEXT") } catch(e){}
   try { db.exec("ALTER TABLE pesanan ADD COLUMN biaya_tambahan REAL DEFAULT 0") } catch(e){}
   try { db.exec("ALTER TABLE pesanan ADD COLUMN keterangan_tambahan TEXT DEFAULT ''") } catch(e){}
+  try { db.exec("ALTER TABLE profil ADD COLUMN nama_bank TEXT DEFAULT ''") } catch(e){}
+  try { db.exec("ALTER TABLE profil ADD COLUMN nomor_rekening TEXT DEFAULT ''") } catch(e){}
+  try { db.exec("ALTER TABLE profil ADD COLUMN atas_nama TEXT DEFAULT ''") } catch(e){}
+  try { db.exec("ALTER TABLE profil ADD COLUMN foto_qris TEXT DEFAULT ''") } catch(e){}
 
   console.log('Migration selesai')
 }

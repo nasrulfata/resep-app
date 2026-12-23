@@ -111,6 +111,7 @@ export async function generateInvoicePdfBytes(inv: Invoice, logoUrl?: string): P
 
   const measure = createTextMeasurer()
   const logo = logoUrl ? await loadLogoAsJpeg(logoUrl) : null
+  const qrisImg = inv.paymentInfo?.fotoQris ? await loadLogoAsJpeg(inv.paymentInfo.fotoQris) : null
 
   const pages: string[] = []
   let ops: string[] = []
@@ -298,8 +299,53 @@ export async function generateInvoicePdfBytes(inv: Invoice, logoUrl?: string): P
     drawText(line, MARGIN + 14, cursorY + 21 + i * 14, 9.5, SLATE, i === 0)
   })
 
+  // --- PAYMENT INFO (BANK & QRIS) ---
+  let afterPaymentY = cursorY + noteH
+  const pay = inv.paymentInfo
+  const hasBank = !!(pay?.namaBank || pay?.nomorRekening)
+  if (hasBank || qrisImg) {
+    const payTopY = afterPaymentY + 14
+    const payH = qrisImg ? 98 : 66
+    if (payTopY + payH > PAGE_H - 70) {
+      pushPage()
+      afterPaymentY = 30
+    }
+    const boxY = afterPaymentY + 14
+    drawRect(MARGIN, boxY, CONTENT_W, payH, LIGHT_BG, BORDER)
+    drawText('INFORMASI PEMBAYARAN', MARGIN + 14, boxY + 20, 9.5, NAVY, true)
+
+    let bankY = boxY + 38
+    if (pay?.namaBank) {
+      drawText(`Bank: ${pay.namaBank}`, MARGIN + 14, bankY, 9.5, SLATE)
+      bankY += 15
+    }
+    if (pay?.nomorRekening) {
+      drawText(`No. Rekening: ${pay.nomorRekening}`, MARGIN + 14, bankY, 10, NAVY, true)
+      bankY += 15
+    }
+    if (pay?.atasNama) {
+      drawText(`Atas Nama: ${pay.atasNama}`, MARGIN + 14, bankY, 9.5, SLATE)
+    }
+
+    if (qrisImg) {
+      const qSize = 72
+      const qW = qrisImg.width >= qrisImg.height ? qSize : Math.round((qSize * qrisImg.width) / qrisImg.height)
+      const qH = qrisImg.height >= qrisImg.width ? qSize : Math.round((qSize * qrisImg.height) / qrisImg.width)
+      const qX = PAGE_W - MARGIN - 16 - qW
+      const qTopY = boxY + 8
+      drawRect(qX - 3, qTopY - 3, qW + 6, qH + 6, WHITE, BORDER)
+      const qPdfY = PAGE_H - qTopY - qH
+      ops.push('q')
+      ops.push(`${qW.toFixed(2)} 0 0 ${qH.toFixed(2)} ${qX.toFixed(2)} ${qPdfY.toFixed(2)} cm /Im2 Do`)
+      ops.push('Q')
+      drawText('Scan QRIS', qX + qW / 2, qTopY + qH + 12, 8, MUTED, true, 'center')
+    }
+
+    afterPaymentY = boxY + payH
+  }
+
   // --- FOOTER ---
-  const footerY = Math.max(cursorY + noteH + 34, PAGE_H - 56)
+  const footerY = Math.max(afterPaymentY + 34, PAGE_H - 56)
   drawLine(MARGIN, footerY - 16, PAGE_W - MARGIN, footerY - 16, BORDER, 0.8)
   drawText(
     "Terima kasih telah memesan di ICAH's Homemade. Made with Love.",
@@ -333,10 +379,12 @@ export async function generateInvoicePdfBytes(inv: Invoice, logoUrl?: string): P
   appendStr('%PDF-1.4\n%\xFF\xFF\xFF\xFF\n')
 
   // Object 1: Catalog, Object 2: Pages, Object 3: Font F1, Object 4: Font F2
-  // Optional Object 5: Image Im1, then Page + Content pairs
-  const hasLogo = !!logo
+  // Optional Im1 (logo) and Im2 (QRIS), then Page + Content pairs
+  let nextObjId = 5
+  const logoObjId = logo ? nextObjId++ : 0
+  const qrisObjId = qrisImg ? nextObjId++ : 0
   const pageCount = pages.length
-  const firstPageObjId = hasLogo ? 6 : 5
+  const firstPageObjId = nextObjId
 
   const pageObjIds: number[] = []
   for (let i = 0; i < pageCount; i++) {
@@ -359,15 +407,30 @@ export async function generateInvoicePdfBytes(inv: Invoice, logoUrl?: string): P
   offsets[4] = byteLen
   appendStr('4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n')
 
-  // 5: Logo XObject (if present)
+  // Logo XObject (if present)
   if (logo) {
-    offsets[5] = byteLen
+    offsets[logoObjId] = byteLen
     appendStr(
-      `5 0 obj\n<< /Type /XObject /Subtype /Image /Width ${logo.width} /Height ${logo.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logo.bytes.length} >>\nstream\n`
+      `${logoObjId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${logo.width} /Height ${logo.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${logo.bytes.length} >>\nstream\n`
     )
     appendBytes(logo.bytes)
     appendStr('\nendstream\nendobj\n')
   }
+
+  // QRIS XObject (if present)
+  if (qrisImg) {
+    offsets[qrisObjId] = byteLen
+    appendStr(
+      `${qrisObjId} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${qrisImg.width} /Height ${qrisImg.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${qrisImg.bytes.length} >>\nstream\n`
+    )
+    appendBytes(qrisImg.bytes)
+    appendStr('\nendstream\nendobj\n')
+  }
+
+  const xObjEntries: string[] = []
+  if (logo) xObjEntries.push(`/Im1 ${logoObjId} 0 R`)
+  if (qrisImg) xObjEntries.push(`/Im2 ${qrisObjId} 0 R`)
+  const xObjRes = xObjEntries.length ? ` /XObject << ${xObjEntries.join(' ')} >>` : ''
 
   // Pages & Contents
   for (let i = 0; i < pageCount; i++) {
@@ -376,7 +439,6 @@ export async function generateInvoicePdfBytes(inv: Invoice, logoUrl?: string): P
     const contentBytes = encoder.encode(pages[i])
 
     offsets[pObjId] = byteLen
-    const xObjRes = hasLogo ? ' /XObject << /Im1 5 0 R >>' : ''
     appendStr(
       `${pObjId} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE_W} ${PAGE_H}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>${xObjRes} >> /Contents ${cObjId} 0 R >>\nendobj\n`
     )

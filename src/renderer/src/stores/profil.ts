@@ -13,6 +13,10 @@ export interface Profil {
   perusahaan?: string
   jabatan?: string
   fotoProfil?: string
+  namaBank?: string
+  nomorRekening?: string
+  atasNama?: string
+  fotoQris?: string
   updatedAt?: string
 }
 
@@ -48,7 +52,25 @@ export const useProfilStore = defineStore('profil', {
           const db = getDB()
           const res = await db.query('SELECT * FROM profil WHERE user_id = ?', [userId])
           if (res.values && res.values.length > 0) {
-            this.profil = res.values[0] as Profil
+            const row = res.values[0] as any
+            this.profil = {
+              id: row.id,
+              nama: row.nama || '',
+              email: row.email || '',
+              noTelp: row.noTelp || '',
+              alamat: row.alamat || '',
+              kota: row.kota || '',
+              provinsi: row.provinsi || '',
+              kodePos: row.kodePos || '',
+              perusahaan: row.perusahaan || '',
+              jabatan: row.jabatan || '',
+              fotoProfil: row.fotoProfil || '',
+              namaBank: row.nama_bank || '',
+              nomorRekening: row.nomor_rekening || '',
+              atasNama: row.atas_nama || '',
+              fotoQris: row.foto_qris || '',
+              updatedAt: row.updated_at
+            }
           } else {
             this.profil = null
           }
@@ -88,6 +110,10 @@ export const useProfilStore = defineStore('profil', {
                 perusahaan = ?,
                 jabatan = ?,
                 fotoProfil = ?,
+                nama_bank = ?,
+                nomor_rekening = ?,
+                atas_nama = ?,
+                foto_qris = ?,
                 updated_at = CURRENT_TIMESTAMP
               WHERE user_id = ?
             `, [
@@ -101,12 +127,19 @@ export const useProfilStore = defineStore('profil', {
               profil.perusahaan !== undefined ? profil.perusahaan : this.profil?.perusahaan || '',
               profil.jabatan !== undefined ? profil.jabatan : this.profil?.jabatan || '',
               profil.fotoProfil !== undefined ? profil.fotoProfil : this.profil?.fotoProfil || '',
+              profil.namaBank !== undefined ? profil.namaBank : this.profil?.namaBank || '',
+              profil.nomorRekening !== undefined ? profil.nomorRekening : this.profil?.nomorRekening || '',
+              profil.atasNama !== undefined ? profil.atasNama : this.profil?.atasNama || '',
+              profil.fotoQris !== undefined ? profil.fotoQris : this.profil?.fotoQris || '',
               userId
             ])
           } else {
             await db.run(`
-              INSERT INTO profil (user_id, nama, email, noTelp, alamat, kota, provinsi, kodePos, perusahaan, jabatan, fotoProfil)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              INSERT INTO profil (
+                user_id, nama, email, noTelp, alamat, kota, provinsi, kodePos,
+                perusahaan, jabatan, fotoProfil, nama_bank, nomor_rekening, atas_nama, foto_qris
+              )
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             `, [
               userId,
               profil.nama || '',
@@ -118,12 +151,34 @@ export const useProfilStore = defineStore('profil', {
               profil.kodePos || '',
               profil.perusahaan || '',
               profil.jabatan || '',
-              profil.fotoProfil || ''
+              profil.fotoProfil || '',
+              profil.namaBank || '',
+              profil.nomorRekening || '',
+              profil.atasNama || '',
+              profil.fotoQris || ''
             ])
           }
           
           const getUpdated = await db.query('SELECT * FROM profil WHERE user_id = ?', [userId])
-          updated = getUpdated.values![0] as Profil
+          const row = getUpdated.values![0] as any
+          updated = {
+            id: row.id,
+            nama: row.nama || '',
+            email: row.email || '',
+            noTelp: row.noTelp || '',
+            alamat: row.alamat || '',
+            kota: row.kota || '',
+            provinsi: row.provinsi || '',
+            kodePos: row.kodePos || '',
+            perusahaan: row.perusahaan || '',
+            jabatan: row.jabatan || '',
+            fotoProfil: row.fotoProfil || '',
+            namaBank: row.nama_bank || '',
+            nomorRekening: row.nomor_rekening || '',
+            atasNama: row.atas_nama || '',
+            fotoQris: row.foto_qris || '',
+            updatedAt: row.updated_at
+          }
         }
         
         this.profil = updated

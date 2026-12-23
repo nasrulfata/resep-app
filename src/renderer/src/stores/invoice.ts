@@ -1,6 +1,13 @@
 import { defineStore } from 'pinia'
 import { getDB } from '../database/MobileDB'
 
+export interface InvoicePaymentInfo {
+  namaBank?: string
+  nomorRekening?: string
+  atasNama?: string
+  fotoQris?: string
+}
+
 export interface InvoiceItem {
   id?: number
   product_id?: number
@@ -22,6 +29,7 @@ export interface Invoice {
   catatan?: string
   biaya_tambahan?: number
   keterangan_tambahan?: string
+  paymentInfo?: InvoicePaymentInfo
   items?: InvoiceItem[]
   created_at?: string
   updated_at?: string
@@ -77,6 +85,23 @@ export const useInvoiceStore = defineStore('invoice', {
           const rows = (res.values as any[]) || []
           const loaded: Invoice[] = []
 
+          const payRes = await db.query(`
+            SELECT nama_bank, nomor_rekening, atas_nama, foto_qris
+            FROM profil
+            WHERE COALESCE(nomor_rekening, '') != '' OR COALESCE(foto_qris, '') != ''
+            ORDER BY id ASC
+            LIMIT 1
+          `)
+          const payRow = payRes.values?.[0] as any
+          const paymentInfo: InvoicePaymentInfo | undefined = payRow
+            ? {
+                namaBank: payRow.nama_bank || '',
+                nomorRekening: payRow.nomor_rekening || '',
+                atasNama: payRow.atas_nama || '',
+                fotoQris: payRow.foto_qris || ''
+              }
+            : undefined
+
           for (const r of rows) {
             const itemsRes = await db.query(
               'SELECT * FROM pesanan_items WHERE pesanan_id = ? ORDER BY id ASC',
@@ -115,6 +140,7 @@ export const useInvoiceStore = defineStore('invoice', {
               catatan: r.catatan || '',
               biaya_tambahan: Number(r.biaya_tambahan) || 0,
               keterangan_tambahan: r.keterangan_tambahan || '',
+              paymentInfo,
               created_at: r.created_at,
               updated_at: r.updated_at,
               items: mappedItems

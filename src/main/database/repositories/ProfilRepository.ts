@@ -7,7 +7,7 @@ class ProfilRepository extends BaseRepository {
       .prepare('SELECT * FROM profil WHERE user_id = ?')
       .get(userId) as any
     if (!row) return undefined
-    
+
     return {
       id: row.id,
       nama: row.nama,
@@ -20,7 +20,31 @@ class ProfilRepository extends BaseRepository {
       perusahaan: row.perusahaan,
       jabatan: row.jabatan,
       fotoProfil: row.fotoProfil,
+      namaBank: row.nama_bank || '',
+      nomorRekening: row.nomor_rekening || '',
+      atasNama: row.atas_nama || '',
+      fotoQris: row.foto_qris || '',
       updatedAt: row.updated_at
+    }
+  }
+
+  getPaymentInfo() {
+    const row = this.db
+      .prepare(`
+        SELECT nama_bank, nomor_rekening, atas_nama, foto_qris
+        FROM profil
+        WHERE COALESCE(nomor_rekening, '') != '' OR COALESCE(foto_qris, '') != ''
+        ORDER BY id ASC
+        LIMIT 1
+      `)
+      .get() as any
+
+    if (!row) return undefined
+    return {
+      namaBank: row.nama_bank || '',
+      nomorRekening: row.nomor_rekening || '',
+      atasNama: row.atas_nama || '',
+      fotoQris: row.foto_qris || ''
     }
   }
 
@@ -41,6 +65,10 @@ class ProfilRepository extends BaseRepository {
             perusahaan = ?,
             jabatan = ?,
             fotoProfil = ?,
+            nama_bank = ?,
+            nomor_rekening = ?,
+            atas_nama = ?,
+            foto_qris = ?,
             updated_at = CURRENT_TIMESTAMP
           WHERE user_id = ?
         `)
@@ -55,13 +83,20 @@ class ProfilRepository extends BaseRepository {
           data.perusahaan !== undefined ? data.perusahaan : existing.perusahaan,
           data.jabatan !== undefined ? data.jabatan : existing.jabatan,
           data.fotoProfil !== undefined ? data.fotoProfil : existing.fotoProfil,
+          data.namaBank !== undefined ? data.namaBank : existing.namaBank || '',
+          data.nomorRekening !== undefined ? data.nomorRekening : existing.nomorRekening || '',
+          data.atasNama !== undefined ? data.atasNama : existing.atasNama || '',
+          data.fotoQris !== undefined ? data.fotoQris : existing.fotoQris || '',
           userId
         )
     } else {
       this.db
         .prepare(`
-          INSERT INTO profil (user_id, nama, email, noTelp, alamat, kota, provinsi, kodePos, perusahaan, jabatan, fotoProfil)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          INSERT INTO profil (
+            user_id, nama, email, noTelp, alamat, kota, provinsi, kodePos,
+            perusahaan, jabatan, fotoProfil, nama_bank, nomor_rekening, atas_nama, foto_qris
+          )
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `)
         .run(
           userId,
@@ -74,7 +109,11 @@ class ProfilRepository extends BaseRepository {
           data.kodePos || '',
           data.perusahaan || '',
           data.jabatan || '',
-          data.fotoProfil || ''
+          data.fotoProfil || '',
+          data.namaBank || '',
+          data.nomorRekening || '',
+          data.atasNama || '',
+          data.fotoQris || ''
         )
     }
     return this.getByUserId(userId)!

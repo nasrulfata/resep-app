@@ -1,4 +1,12 @@
 import { BaseRepository } from './BaseRepository'
+import ProfilRepository from './ProfilRepository'
+
+export interface InvoicePaymentInfo {
+  namaBank?: string
+  nomorRekening?: string
+  atasNama?: string
+  fotoQris?: string
+}
 
 export interface InvoiceItem {
   id?: number
@@ -21,6 +29,7 @@ export interface Invoice {
   catatan?: string
   biaya_tambahan?: number
   keterangan_tambahan?: string
+  paymentInfo?: InvoicePaymentInfo
   items?: InvoiceItem[]
   created_at?: string
   updated_at?: string
@@ -49,10 +58,11 @@ class InvoiceRepository extends BaseRepository {
       .all() as any[]
 
     const itemsStmt = this.db.prepare('SELECT * FROM pesanan_items WHERE pesanan_id = ? ORDER BY id ASC')
+    const paymentInfo = ProfilRepository.getPaymentInfo()
 
     return rows.map((r) => {
       const items = itemsStmt.all(r.pesanan_id) as any[]
-      return this.mapRow(r, items)
+      return this.mapRow(r, items, paymentInfo)
     })
   }
 
@@ -81,8 +91,9 @@ class InvoiceRepository extends BaseRepository {
     const items = this.db
       .prepare('SELECT * FROM pesanan_items WHERE pesanan_id = ? ORDER BY id ASC')
       .all(row.pesanan_id) as any[]
+    const paymentInfo = ProfilRepository.getPaymentInfo()
 
-    return this.mapRow(row, items)
+    return this.mapRow(row, items, paymentInfo)
   }
 
   private generateNomorInvoice(): string {
@@ -140,7 +151,7 @@ class InvoiceRepository extends BaseRepository {
     return this.findById(info.lastInsertRowid as number)!
   }
 
-  private mapRow(r: any, items: any[]): Invoice {
+  private mapRow(r: any, items: any[], paymentInfo?: InvoicePaymentInfo): Invoice {
     const mappedItems: InvoiceItem[] =
       items.length > 0
         ? items.map((it) => ({
@@ -173,6 +184,7 @@ class InvoiceRepository extends BaseRepository {
       catatan: r.catatan || '',
       biaya_tambahan: Number(r.biaya_tambahan) || 0,
       keterangan_tambahan: r.keterangan_tambahan || '',
+      paymentInfo,
       created_at: r.created_at,
       updated_at: r.updated_at,
       items: mappedItems

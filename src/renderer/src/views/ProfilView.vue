@@ -17,8 +17,52 @@ const form = ref<Profil>({
   provinsi: '',
   kodePos: '',
   perusahaan: '',
-  jabatan: ''
+  jabatan: '',
+  namaBank: '',
+  nomorRekening: '',
+  atasNama: '',
+  fotoQris: ''
 })
+
+const handleQrisUpload = (event: Event) => {
+  const file = (event.target as HTMLInputElement).files?.[0]
+  if (!file) return
+
+  const reader = new FileReader()
+  reader.onload = (e) => {
+    const img = new Image()
+    img.onload = () => {
+      const maxDim = 600
+      let w = img.naturalWidth || 400
+      let h = img.naturalHeight || 400
+      if (w > maxDim || h > maxDim) {
+        if (w >= h) {
+          h = Math.round((h * maxDim) / w)
+          w = maxDim
+        } else {
+          w = Math.round((w * maxDim) / h)
+          h = maxDim
+        }
+      }
+      const canvas = document.createElement('canvas')
+      canvas.width = w
+      canvas.height = h
+      const ctx = canvas.getContext('2d')
+      if (ctx) {
+        ctx.fillStyle = '#FFFFFF'
+        ctx.fillRect(0, 0, w, h)
+        ctx.drawImage(img, 0, 0, w, h)
+        form.value.fotoQris = canvas.toDataURL('image/jpeg', 0.88)
+      }
+    }
+    img.src = e.target?.result as string
+  }
+  reader.readAsDataURL(file)
+}
+
+const removeQris = () => {
+  form.value.fotoQris = ''
+}
 
 onMounted(async () => {
   if (auth.user) {
@@ -111,6 +155,29 @@ const saveProfil = async () => {
               <span class="value">{{ form.jabatan || '-' }}</span>
             </div>
           </div>
+
+          <div class="section">
+            <h3>💳 Master Rekening &amp; QRIS (Untuk Invoice)</h3>
+            <div class="detail-row">
+              <span class="label">Nama Bank:</span>
+              <span class="value">{{ form.namaBank || '-' }}</span>
+            </div>
+            <div class="detail-row">
+              <span class="label">Nomor Rekening:</span>
+              <span class="value">{{ form.nomorRekening || '-' }}</span>
+            </div>
+            <div class="detail-row">
+              <span class="label">Atas Nama:</span>
+              <span class="value">{{ form.atasNama || '-' }}</span>
+            </div>
+            <div class="detail-row">
+              <span class="label">Foto QRIS:</span>
+              <span class="value">
+                <img v-if="form.fotoQris" :src="form.fotoQris" alt="QRIS" class="qris-preview" />
+                <span v-else>-</span>
+              </span>
+            </div>
+          </div>
         </div>
 
         <div class="actions">
@@ -170,6 +237,32 @@ const saveProfil = async () => {
             <div class="form-group">
               <label>Jabatan</label>
               <input v-model="form.jabatan" type="text" />
+            </div>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <h3>💳 Master Rekening &amp; Foto QRIS (Tampil di Invoice)</h3>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Nama Bank</label>
+              <input v-model="form.namaBank" type="text" placeholder="Contoh: BCA / BRI / Mandiri" />
+            </div>
+            <div class="form-group">
+              <label>Nomor Rekening</label>
+              <input v-model="form.nomorRekening" type="text" placeholder="Contoh: 1234567890" />
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Atas Nama Rekening</label>
+            <input v-model="form.atasNama" type="text" placeholder="Contoh: ICAH's Homemade" />
+          </div>
+          <div class="form-group">
+            <label>Upload Foto QRIS</label>
+            <input type="file" accept="image/*" @change="handleQrisUpload" />
+            <div v-if="form.fotoQris" class="qris-edit-preview">
+              <img :src="form.fotoQris" alt="Preview QRIS" class="qris-preview" />
+              <button type="button" class="btn-remove-qris" @click="removeQris">🗑️ Hapus QRIS</button>
             </div>
           </div>
         </div>
@@ -361,6 +454,35 @@ h1 {
   background: #e5e7eb;
   color: #1f2937;
   font-weight: 600;
+}
+
+.qris-preview {
+  max-width: 160px;
+  max-height: 200px;
+  border-radius: 10px;
+  border: 1px solid #cbd5e1;
+  object-fit: contain;
+  background: #ffffff;
+  padding: 4px;
+}
+
+.qris-edit-preview {
+  margin-top: 0.75rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.btn-remove-qris {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
 }
 
 .btn-secondary:hover {

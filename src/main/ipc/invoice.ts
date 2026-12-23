@@ -76,6 +76,35 @@ function buildInvoiceHtml(inv: NonNullable<ReturnType<typeof InvoiceRepository.f
         </div>`
       : ''
 
+  const pay = inv.paymentInfo
+  const hasBank = !!(pay?.nomorRekening || pay?.namaBank)
+  const hasQris = !!pay?.fotoQris
+  const paymentHtml =
+    hasBank || hasQris
+      ? `<div class="payment-box">
+          <div class="payment-left">
+            <div class="payment-title">INFORMASI PEMBAYARAN</div>
+            ${
+              hasBank
+                ? `<div class="payment-bank">
+                    ${pay?.namaBank ? `<div><strong>Bank:</strong> ${escapeHtml(pay.namaBank)}</div>` : ''}
+                    ${pay?.nomorRekening ? `<div><strong>No. Rekening:</strong> <span class="rek-num">${escapeHtml(pay.nomorRekening)}</span></div>` : ''}
+                    ${pay?.atasNama ? `<div><strong>Atas Nama:</strong> ${escapeHtml(pay.atasNama)}</div>` : ''}
+                  </div>`
+                : ''
+            }
+          </div>
+          ${
+            hasQris
+              ? `<div class="payment-qris">
+                  <img src="${pay!.fotoQris}" alt="QRIS Pembayaran" class="qris-img" />
+                  <div class="qris-caption">Scan QRIS</div>
+                </div>`
+              : ''
+          }
+        </div>`
+      : ''
+
   return `<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -229,6 +258,37 @@ function buildInvoiceHtml(inv: NonNullable<ReturnType<typeof InvoiceRepository.f
       border-radius: 6px;
       border-left: 4px solid #172D4D;
     }
+    .payment-box {
+      margin-top: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      background: #f4f6f9;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 14px 18px;
+    }
+    .payment-title {
+      font-size: 12px;
+      font-weight: 800;
+      color: #172D4D;
+      letter-spacing: 0.6px;
+      margin-bottom: 6px;
+    }
+    .payment-bank { font-size: 12.5px; color: #334155; line-height: 1.65; }
+    .rek-num { font-weight: 800; color: #172D4D; font-size: 13.5px; }
+    .payment-qris { text-align: center; flex-shrink: 0; }
+    .qris-img {
+      width: 110px;
+      height: 110px;
+      object-fit: contain;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 4px;
+    }
+    .qris-caption { font-size: 10.5px; color: #64748b; margin-top: 3px; font-weight: 600; }
     .footer {
       margin-top: 36px;
       text-align: center;
@@ -311,6 +371,8 @@ function buildInvoiceHtml(inv: NonNullable<ReturnType<typeof InvoiceRepository.f
   <div class="notes">
     <strong>Catatan:</strong> ${inv.catatan ? escapeHtml(inv.catatan) : '-'}
   </div>
+
+  ${paymentHtml}
 
   <div class="footer">
     Terima kasih telah memesan di ICAH's Homemade. Made with Love.
