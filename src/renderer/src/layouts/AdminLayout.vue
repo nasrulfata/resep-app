@@ -1,44 +1,40 @@
 <script setup lang="ts">
 import Sidebar from '../components/Sidebar.vue'
 import { useAuthStore } from '../stores/auth'
-import { usePesananStore } from '../stores/pesanan'
 import { useRouter } from 'vue-router'
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
+import icahLogo from '../assets/icah-logo.png'
 
 const auth = useAuthStore()
-const pesananStore = usePesananStore()
 const router = useRouter()
 const isSidebarOpen = ref(false)
+const nowText = ref('')
+const dateText = ref('')
+let timer: number | undefined
 
-const showBackButton = computed(() => {
-  const path = router.currentRoute.value.path
-  return path === '/resep/create' || /^\/resep\/\d+(\/edit)?$/.test(path)
-})
-
-const quickMenus = computed(() => {
-  const role = auth.user?.role || 'user'
-  const list = [
-    { label: 'Dashboard', path: '/dashboard', icon: '📊', roles: ['admin', 'user'] },
-    { label: 'Pesanan', path: '/pesanan', icon: '🛒', roles: ['admin', 'user'], badge: true },
-    { label: 'Invoice', path: '/invoice', icon: '📄', roles: ['admin', 'user'] },
-    { label: 'Barang', path: '/barang', icon: '📦', roles: ['admin', 'user'] },
-    { label: 'Resep', path: '/resep', icon: '📋', roles: ['admin', 'user'] },
-    { label: 'Profil', path: '/profil', icon: '👤', roles: ['admin', 'user'] },
-    { label: 'Laporan', path: '/laporan', icon: '📈', roles: ['admin'] }
-  ]
-  return list.filter((m) => m.roles.includes(role))
-})
-
-const isMenuActive = (path: string) => {
-  const cur = router.currentRoute.value.path
-  if (path === '/resep') {
-    return cur === '/resep' || cur === '/resep/create' || /^\/resep\/\d+(\/edit)?$/.test(cur)
-  }
-  return cur === path
+const updateClock = () => {
+  const now = new Date()
+  nowText.value = now.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
+  dateText.value = now.toLocaleDateString('id-ID', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric'
+  })
 }
 
-const goBack = () => {
-  router.back()
+onMounted(() => {
+  updateClock()
+  timer = window.setInterval(updateClock, 30000)
+})
+
+onUnmounted(() => {
+  if (timer) window.clearInterval(timer)
+})
+
+const isMainMenu = computed(() => router.currentRoute.value.path === '/dashboard')
+
+const goMainMenu = () => {
+  router.push('/dashboard')
 }
 
 const logout = () => {
@@ -54,32 +50,39 @@ const logout = () => {
     <div class="main-content">
       <header class="topbar no-print">
         <div class="topbar-left">
-          <button v-if="showBackButton" class="back-btn" @click="goBack">← Kembali</button>
-          <button v-else class="hamburger-btn" @click="isSidebarOpen = true" aria-label="Menu">☰</button>
+          <button
+            class="hamburger-btn"
+            @click="isSidebarOpen = true"
+            aria-label="Buka Sidebar"
+          >
+            ☰
+          </button>
 
-          <!-- Unified Quick Menu Switcher -->
-          <nav class="quick-nav" aria-label="Menu Utama">
-            <router-link
-              v-for="m in quickMenus"
-              :key="m.path"
-              :to="m.path"
-              :class="['qnav-pill', { active: isMenuActive(m.path) }]"
-            >
-              <span>{{ m.icon }}</span>
-              <span>{{ m.label }}</span>
-              <span v-if="m.badge && pesananStore.pesananPerluPerhatianCount > 0" class="qnav-badge">
-                {{ pesananStore.pesananPerluPerhatianCount }}
-              </span>
-            </router-link>
-          </nav>
+          <button
+            v-if="!isMainMenu"
+            type="button"
+            class="home-btn"
+            @click="goMainMenu"
+          >
+            ← Menu Utama
+          </button>
+
+          <div class="topbar-brand">
+            <img :src="icahLogo" alt="ICAH's Homemade" class="tb-logo" />
+            <span class="tb-title">ICAH's Homemade</span>
+          </div>
         </div>
 
         <div class="topbar-right">
+          <div class="clock-box">
+            <span class="clock-time">{{ nowText }}</span>
+            <span class="clock-date">{{ dateText }}</span>
+          </div>
           <div class="user-chip">
             <span class="user-avatar">{{ (auth.user?.nama || 'U').charAt(0).toUpperCase() }}</span>
             <span class="user-name">{{ auth.user?.nama }}</span>
           </div>
-          <button class="logout-btn" @click="logout">Keluar</button>
+          <button class="logout-btn" @click="logout" title="Keluar">Keluar</button>
         </div>
       </header>
 
@@ -110,14 +113,15 @@ const logout = () => {
 }
 
 .topbar {
-  background: #ffffff;
-  border-bottom: 1px solid var(--border-color);
-  padding: 0.65rem 1.25rem;
+  background: linear-gradient(135deg, #172d4d 0%, #254778 100%);
+  color: #ffffff;
+  padding: 0.7rem 1.25rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 0.75rem;
   flex-shrink: 0;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.12);
 }
 
 .topbar-left {
@@ -125,15 +129,14 @@ const logout = () => {
   align-items: center;
   gap: 0.65rem;
   min-width: 0;
-  flex: 1;
 }
 
 .hamburger-btn {
   display: none;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-color);
-  font-size: 1.2rem;
-  color: var(--brand-navy);
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  font-size: 1.15rem;
+  color: #ffffff;
   cursor: pointer;
   width: 36px;
   height: 36px;
@@ -143,93 +146,89 @@ const logout = () => {
   flex-shrink: 0;
 }
 
-.back-btn {
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-strong);
-  font-size: 0.82rem;
-  color: var(--brand-navy);
-  cursor: pointer;
-  padding: 0.42rem 0.78rem;
-  border-radius: 9px;
+.home-btn {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  font-size: 0.8rem;
   font-weight: 700;
+  padding: 0.42rem 0.8rem;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
   flex-shrink: 0;
 }
-.back-btn:hover {
-  background: #e2e8f0;
+.home-btn:hover {
+  background: rgba(255, 255, 255, 0.26);
 }
 
-.quick-nav {
+.topbar-brand {
   display: flex;
   align-items: center;
-  gap: 0.35rem;
-  overflow-x: auto;
-  scrollbar-width: none;
-  padding: 0.1rem 0;
+  gap: 0.55rem;
   min-width: 0;
 }
-.quick-nav::-webkit-scrollbar {
-  display: none;
+
+.tb-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 2px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
-.qnav-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.4rem 0.75rem;
-  border-radius: 999px;
-  font-size: 0.8rem;
-  font-weight: 600;
-  color: var(--text-secondary);
-  background: var(--bg-subtle);
-  border: 1px solid transparent;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: all 0.16s ease;
-}
-
-.qnav-pill:hover {
-  background: #e2e8f0;
-  color: var(--brand-navy);
-}
-
-.qnav-pill.active {
-  background: var(--brand-navy);
-  color: #ffffff;
-}
-
-.qnav-badge {
-  background: #f59e0b;
-  color: #172d4d;
-  font-size: 0.68rem;
+.tb-title {
   font-weight: 800;
-  padding: 0.05rem 0.38rem;
-  border-radius: 999px;
+  font-size: 0.98rem;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .topbar-right {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
+  gap: 0.7rem;
   flex-shrink: 0;
+}
+
+.clock-box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.15;
+}
+
+.clock-time {
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.clock-date {
+  font-size: 0.68rem;
+  color: rgba(255, 255, 255, 0.75);
 }
 
 .user-chip {
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  background: var(--bg-subtle);
-  border: 1px solid var(--border-color);
-  padding: 0.25rem 0.65rem 0.25rem 0.3rem;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  padding: 0.22rem 0.65rem 0.22rem 0.25rem;
   border-radius: 999px;
 }
 
 .user-avatar {
-  width: 26px;
-  height: 26px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  background: var(--brand-navy);
-  color: #ffffff;
-  font-size: 0.75rem;
+  background: #ffffff;
+  color: #172d4d;
+  font-size: 0.74rem;
   font-weight: 800;
   display: flex;
   align-items: center;
@@ -237,31 +236,29 @@ const logout = () => {
 }
 
 .user-name {
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 600;
-  color: var(--text-primary);
 }
 
 .logout-btn {
-  background: #fee2e2;
-  color: #b91c1c;
-  border: 1px solid #fecaca;
-  padding: 0.42rem 0.85rem;
+  background: rgba(239, 68, 68, 0.2);
+  color: #ffffff;
+  border: 1px solid rgba(254, 202, 202, 0.35);
+  padding: 0.4rem 0.8rem;
   border-radius: 999px;
   cursor: pointer;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-weight: 700;
-  transition: all 0.15s ease;
 }
 .logout-btn:hover {
-  background: #fecaca;
+  background: rgba(239, 68, 68, 0.45);
 }
 
 .page-content {
   flex: 1;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 1.35rem 1.5rem;
+  padding: 1.25rem 1.4rem;
 }
 
 .page-inner {
@@ -276,13 +273,19 @@ const logout = () => {
     display: flex;
   }
   .topbar {
-    padding: 0.6rem 0.9rem;
+    padding: 0.65rem 0.9rem;
   }
   .user-chip {
     display: none;
   }
   .page-content {
     padding: 1rem 0.9rem 1.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .clock-box {
+    display: none;
   }
 }
 
