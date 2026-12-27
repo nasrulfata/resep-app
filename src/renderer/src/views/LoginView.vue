@@ -39,9 +39,9 @@ async function login() {
         </p>
         <div class="feature-list">
           <div class="feat-item"><span>📦</span> Master Bahan &amp; Kemasan</div>
-          <div class="feat-item">📋</span> Resep &amp; Kalkulasi HPP Otomatis</div>
-          <div class="feat-item">🛒</span> Pesanan Multi-Resep &amp; Reminder H-1</div>
-          <div class="feat-item">📄</span> Invoice Resmi &amp; Export PDF</div>
+          <div class="feat-item"><span>📋</span> Resep &amp; Kalkulasi HPP Otomatis</div>
+          <div class="feat-item"><span>🛒</span> Pesanan Multi-Resep &amp; Reminder H-1</div>
+          <div class="feat-item"><span>📄</span> Invoice Resmi &amp; Export PDF</div>
         </div>
       </div>
 
