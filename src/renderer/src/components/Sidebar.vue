@@ -2,7 +2,8 @@
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
 import { usePesananStore } from '../stores/pesanan'
-import { ref, watch, onMounted } from 'vue'
+import { ref, watch, onMounted, computed } from 'vue'
+import icahLogo from '../assets/icah-logo.png'
 
 defineProps<{
   isOpen?: boolean
@@ -21,270 +22,334 @@ onMounted(() => {
   pesananStore.fetchPesanan()
 })
 
-const menuItems = [
-  { label: 'Dashboard', path: '/dashboard', icon: '📊', roles: ['admin', 'user'] },
-  { label: 'Pesanan & Jadwal', path: '/pesanan', icon: '🛒', roles: ['admin', 'user'], badge: true },
-  { label: 'Invoice', path: '/invoice', icon: '📄', roles: ['admin', 'user'] },
-  { label: 'Master Barang', path: '/barang', icon: '📦', roles: ['admin', 'user'] },
-  { label: 'Input Resep', path: '/resep/create', icon: '📝', roles: ['admin', 'user'] },
-  { label: 'Daftar Resep', path: '/resep', icon: '📋', roles: ['admin', 'user'] },
-  { label: 'Profil', path: '/profil', icon: '👤', roles: ['admin', 'user'] },
-  { label: 'Laporan & Backup', path: '/laporan', icon: '📈', roles: ['admin'] }
+const menuGroups = [
+  {
+    title: 'Utama',
+    items: [
+      { label: 'Dashboard', path: '/dashboard', icon: '📊', roles: ['admin', 'user'] },
+      { label: 'Pesanan & Jadwal', path: '/pesanan', icon: '🛒', roles: ['admin', 'user'], badge: true },
+      { label: 'Invoice', path: '/invoice', icon: '📄', roles: ['admin', 'user'] }
+    ]
+  },
+  {
+    title: 'Dapur & HPP',
+    items: [
+      { label: 'Master Barang', path: '/barang', icon: '📦', roles: ['admin', 'user'] },
+      { label: 'Daftar Resep', path: '/resep', icon: '📋', roles: ['admin', 'user'] },
+      { label: 'Input Resep', path: '/resep/create', icon: '📝', roles: ['admin', 'user'] }
+    ]
+  },
+  {
+    title: 'Akun & Laporan',
+    items: [
+      { label: 'Profil & Rekening', path: '/profil', icon: '👤', roles: ['admin', 'user'] },
+      { label: 'Laporan & Backup', path: '/laporan', icon: '📈', roles: ['admin'] }
+    ]
+  }
 ]
 
-const filteredMenu = menuItems.filter(item => item.roles.includes(auth.user?.role || 'user'))
+const filteredGroups = computed(() => {
+  const role = auth.user?.role || 'user'
+  return menuGroups
+    .map((group) => ({
+      ...group,
+      items: group.items.filter((item) => item.roles.includes(role))
+    }))
+    .filter((group) => group.items.length > 0)
+})
 
-const isActive = (path: string) => router.currentRoute.value.path === path
+const isActive = (path: string) => {
+  const cur = router.currentRoute.value.path
+  if (path === '/resep') {
+    return cur === '/resep' || /^\/resep\/\d+(\/edit)?$/.test(cur)
+  }
+  return cur === path
+}
 
 const toggleSidebar = () => {
   isCollapsed.value = !isCollapsed.value
 }
 
-// Close sidebar on mobile when route changes
-watch(() => router.currentRoute.value.path, () => {
-  emit('close')
-})
+watch(
+  () => router.currentRoute.value.path,
+  () => {
+    emit('close')
+  }
+)
 </script>
 
 <template>
-  <!-- Mobile Backdrop overlay -->
   <div v-if="isOpen" class="sidebar-overlay" @click="emit('close')"></div>
 
-  <div class="sidebar" :class="{ collapsed: isCollapsed, 'mobile-open': isOpen }">
+  <aside class="sidebar" :class="{ collapsed: isCollapsed, 'mobile-open': isOpen }">
     <div class="logo">
-      <h2 v-if="!isCollapsed">🍳 Resep App</h2>
-      <h2 v-else class="logo-collapsed">R</h2>
-      <button v-if="isCollapsed" class="toggle-btn desktop-only" @click="toggleSidebar" title="Buka menu">➡️</button>
-      <button v-else class="toggle-btn desktop-only" @click="toggleSidebar" title="Tutup menu">⬅️</button>
+      <div v-if="!isCollapsed" class="brand-box">
+        <img :src="icahLogo" alt="ICAH's Homemade" class="brand-img" />
+        <div class="brand-text">
+          <span class="brand-name">ICAH's</span>
+          <span class="brand-sub">Homemade</span>
+        </div>
+      </div>
+      <div v-else class="brand-mini">IH</div>
+
+      <button
+        class="toggle-btn desktop-only"
+        @click="toggleSidebar"
+        :title="isCollapsed ? 'Perluas sidebar' : 'Perkecil sidebar'"
+      >
+        {{ isCollapsed ? '›' : '‹' }}
+      </button>
       <button class="close-btn mobile-only" @click="emit('close')">✕</button>
     </div>
+
     <nav class="menu">
-      <router-link
-        v-for="item in filteredMenu"
-        :key="item.path"
-        :to="item.path"
-        :class="['menu-item', { active: isActive(item.path) }]"
-        :title="isCollapsed ? item.label : ''"
-      >
-        <span class="icon">{{ item.icon }}</span>
-        <span class="label" :class="{ 'desktop-hidden': isCollapsed }">
-          {{ item.label }}
-          <span v-if="item.badge && pesananStore.pesananPerluPerhatianCount > 0" class="menu-badge">
-            {{ pesananStore.pesananPerluPerhatianCount }}
+      <div v-for="group in filteredGroups" :key="group.title" class="menu-group">
+        <div v-if="!isCollapsed" class="group-title">{{ group.title }}</div>
+        <router-link
+          v-for="item in group.items"
+          :key="item.path"
+          :to="item.path"
+          :class="['menu-item', { active: isActive(item.path) }]"
+          :title="isCollapsed ? item.label : ''"
+        >
+          <span class="icon">{{ item.icon }}</span>
+          <span class="label" :class="{ 'desktop-hidden': isCollapsed }">
+            <span class="label-text">{{ item.label }}</span>
+            <span v-if="item.badge && pesananStore.pesananPerluPerhatianCount > 0" class="menu-badge">
+              {{ pesananStore.pesananPerluPerhatianCount }}
+            </span>
           </span>
-        </span>
-      </router-link>
+        </router-link>
+      </div>
     </nav>
-  </div>
+  </aside>
 </template>
 
 <style scoped>
 .sidebar-overlay {
   display: none;
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  background: rgba(15, 23, 42, 0.4);
+  inset: 0;
+  background: rgba(15, 23, 42, 0.45);
   backdrop-filter: blur(4px);
   z-index: 998;
 }
 
 .sidebar {
-  width: 256px;
-  background: linear-gradient(180deg, #172D4D 0%, #1e3a63 60%, #0f172a 100%);
-  color: white;
+  width: 252px;
+  flex-shrink: 0;
+  background: #172d4d;
+  color: #ffffff;
   display: flex;
   flex-direction: column;
   height: 100vh;
   overflow-y: auto;
-  box-shadow: 4px 0 24px rgba(15, 23, 42, 0.16);
-  transition: width 0.3s ease, transform 0.3s ease;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  transition: width 0.25s ease, transform 0.25s ease;
   position: relative;
   z-index: 999;
 }
 
 .sidebar.collapsed {
-  width: 84px;
+  width: 78px;
 }
 
 .logo {
-  padding: 1.2rem 1rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+  padding: 1rem 0.95rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem;
 }
 
-.logo h2 {
-  margin: 0;
-  font-size: 1.2rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+.brand-box {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
 }
 
-.logo-collapsed {
-  font-size: 1.2rem;
-  font-weight: 700;
+.brand-img {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  object-fit: contain;
+  background: #ffffff;
+  padding: 2px;
+  flex-shrink: 0;
+}
+
+.brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.brand-name {
+  font-weight: 800;
+  font-size: 0.98rem;
+  letter-spacing: 0.01em;
+}
+
+.brand-sub {
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.7);
+  font-weight: 500;
+}
+
+.brand-mini {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.14);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 0.9rem;
 }
 
 .toggle-btn {
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.12);
   border: none;
-  color: white;
+  color: #ffffff;
   cursor: pointer;
-  font-size: 0.8rem;
-  padding: 0.35rem 0.55rem;
-  border-radius: 999px;
-  transition: background 0.3s, transform 0.2s;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  font-size: 1.1rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
-
 .toggle-btn:hover {
-  background: rgba(255, 255, 255, 0.28);
-  transform: scale(1.04);
+  background: rgba(255, 255, 255, 0.22);
 }
 
 .menu {
   flex: 1;
-  padding: 0.8rem 0.7rem;
+  padding: 0.9rem 0.7rem;
   overflow-y: auto;
-  display: grid;
-  gap: 0.35rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.menu-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.group-title {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgba(255, 255, 255, 0.5);
+  padding: 0 0.75rem 0.25rem;
 }
 
 .menu-item {
   display: flex;
   align-items: center;
-  gap: 0.8rem;
-  padding: 0.85rem 0.95rem;
-  color: rgba(255, 255, 255, 0.9);
+  gap: 0.75rem;
+  padding: 0.7rem 0.85rem;
+  color: rgba(255, 255, 255, 0.82);
   text-decoration: none;
-  transition: all 0.25s ease;
-  border-radius: 14px;
-  white-space: nowrap;
+  border-radius: 11px;
+  font-size: 0.88rem;
   font-weight: 600;
+  transition: all 0.18s ease;
+  white-space: nowrap;
 }
 
 .sidebar.collapsed .menu-item {
-  padding: 0.82rem;
   justify-content: center;
+  padding: 0.72rem;
   gap: 0;
 }
 
 .menu-item:hover {
-  background: rgba(255, 255, 255, 0.16);
-  color: white;
-  transform: translateX(2px);
+  background: rgba(255, 255, 255, 0.11);
+  color: #ffffff;
 }
 
 .menu-item.active {
-  background: rgba(255, 255, 255, 0.24);
-  color: white;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  background: #ffffff;
+  color: #172d4d;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
 }
 
 .icon {
-  font-size: 1.2rem;
+  font-size: 1.1rem;
   flex-shrink: 0;
 }
 
 .label {
-  font-weight: 600;
   flex: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  min-width: 0;
+}
+
+.label-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.desktop-hidden {
+  display: none;
 }
 
 .menu-badge {
   background: #f59e0b;
-  color: #1e1b4b;
-  font-size: 0.72rem;
+  color: #172d4d;
+  font-size: 0.7rem;
   font-weight: 800;
-  padding: 0.1rem 0.45rem;
+  padding: 0.08rem 0.45rem;
   border-radius: 999px;
-  margin-left: 0.4rem;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+  margin-left: 0.35rem;
 }
 
-.desktop-only {
-  display: block;
-}
+.desktop-only { display: flex; }
+.mobile-only { display: none; }
 
-.mobile-only {
-  display: none;
-}
-
-/* Mobile Responsive */
-@media (max-width: 768px) {
-  .sidebar-overlay {
-    display: block;
-  }
-
-  .desktop-only {
-    display: none;
-  }
-
-  .mobile-only {
-    display: block;
-  }
+@media (max-width: 820px) {
+  .sidebar-overlay { display: block; }
+  .desktop-only { display: none; }
+  .mobile-only { display: flex; }
 
   .sidebar {
-    width: 250px !important;
+    width: 260px !important;
     position: fixed;
     left: 0;
     top: 0;
-    height: 100vh;
     transform: translateX(-100%);
-    box-shadow: 15px 0 40px rgba(15, 23, 42, 0.3);
+    box-shadow: 16px 0 40px rgba(15, 23, 42, 0.32);
   }
 
   .sidebar.mobile-open {
     transform: translateX(0);
   }
 
-  .logo {
-    padding: 1.2rem 1rem;
-  }
-
-  .logo h2 {
-    display: block !important;
-  }
-
   .close-btn {
     background: rgba(255, 255, 255, 0.16);
     border: none;
-    color: white;
+    color: #ffffff;
     cursor: pointer;
-    font-size: 1rem;
-    padding: 0.35rem 0.6rem;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
-    transition: background 0.3s;
+    align-items: center;
+    justify-content: center;
   }
 
-  .close-btn:hover {
-    background: rgba(255, 255, 255, 0.28);
-  }
-
-  .menu {
-    padding: 0.8rem 0.7rem;
-  }
-
-  .menu-item {
-    padding: 0.85rem 0.95rem;
-    justify-content: flex-start;
-    gap: 0.8rem;
-    border-radius: 14px;
-  }
-
-  .label {
-    display: block !important;
-  }
-  
   .desktop-hidden {
-    display: block !important;
+    display: flex !important;
   }
 }
 </style>

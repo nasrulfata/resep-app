@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '../stores/auth'
+import icahLogo from '../assets/icah-logo.png'
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -28,51 +29,63 @@ async function login() {
 <template>
   <div class="login-shell">
     <div class="login-card">
-      <div class="login-illustration">
-        <div class="brand-badge">🍳</div>
-        <h1>Resep App</h1>
-        <p>Kelola resep, barang, dan laporan dengan tampilan yang lebih modern dan praktis.</p>
-        <ul>
-          <li>Login lancar di browser maupun desktop</li>
-          <li>Dashboard yang lebih menarik</li>
-          <li>CRUD barang dan resep yang simpel</li>
-        </ul>
+      <div class="login-brand">
+        <div class="brand-logo-wrap">
+          <img :src="icahLogo" alt="ICAH's Homemade" class="brand-logo" />
+        </div>
+        <h1>ICAH's Homemade</h1>
+        <p class="brand-desc">
+          Sistem terpadu pengelolaan Master Barang, Kalkulasi HPP Resep, Pesanan &amp; Jadwal Kirim, hingga Invoice PDF.
+        </p>
+        <div class="feature-list">
+          <div class="feat-item"><span>📦</span> Master Bahan &amp; Kemasan</div>
+          <div class="feat-item">📋</span> Resep &amp; Kalkulasi HPP Otomatis</div>
+          <div class="feat-item">🛒</span> Pesanan Multi-Resep &amp; Reminder H-1</div>
+          <div class="feat-item">📄</span> Invoice Resmi &amp; Export PDF</div>
+        </div>
       </div>
 
       <div class="login-panel">
-        <h2>Masuk ke akun</h2>
-        <p class="subtitle">Silakan gunakan akun Anda untuk melanjutkan</p>
+        <div class="panel-head">
+          <h2>Masuk ke Workspace</h2>
+          <p class="subtitle">Silakan masukkan username dan password Anda</p>
+        </div>
 
         <form @submit.prevent="login" class="login-form">
-          <div class="form-group">
-            <label for="username">Username</label>
+          <div class="ui-field">
+            <label for="username" class="ui-label">Username</label>
             <input
               id="username"
               v-model="username"
               type="text"
               placeholder="Masukkan username"
+              class="ui-input"
               required
             />
           </div>
 
-          <div class="form-group">
-            <label for="password">Password</label>
+          <div class="ui-field">
+            <label for="password" class="ui-label">Password</label>
             <input
               id="password"
               v-model="password"
               type="password"
               placeholder="Masukkan password"
+              class="ui-input"
               required
             />
           </div>
 
           <p v-if="errorMessage" class="error-message">{{ errorMessage }}</p>
-          <button type="submit" :disabled="isSubmitting">
-            {{ isSubmitting ? 'Memproses...' : 'Login' }}
+
+          <button type="submit" class="ui-btn ui-btn-primary login-btn" :disabled="isSubmitting">
+            {{ isSubmitting ? 'Memproses...' : 'Masuk Sekarang →' }}
           </button>
         </form>
 
-        <p class="hint">Tip: saat dibuka di browser, sistem akan tetap bisa masuk menggunakan mode demo.</p>
+        <p class="hint">
+          Mode Desktop &amp; Mobile siap digunakan secara offline dengan SQLite lokal.
+        </p>
       </div>
     </div>
   </div>
@@ -84,58 +97,76 @@ async function login() {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1.5rem;
-  background: linear-gradient(135deg, #4338ca 0%, #7c3aed 45%, #ec4899 100%);
+  padding: 1.25rem;
+  background: linear-gradient(135deg, #0f172a 0%, #172d4d 55%, #1e3a63 100%);
 }
 
 .login-card {
-  width: min(100%, 980px);
+  width: min(100%, 920px);
   display: grid;
-  grid-template-columns: 1.1fr 0.9fr;
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(12px);
-  border-radius: 24px;
+  grid-template-columns: 1.05fr 0.95fr;
+  background: #ffffff;
+  border-radius: 22px;
   overflow: hidden;
-  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.32);
 }
 
-.login-illustration {
+.login-brand {
   padding: 2.5rem;
-  background: linear-gradient(145deg, #312e81 0%, #4338ca 45%, #7c3aed 100%);
-  color: white;
+  background: linear-gradient(160deg, #172d4d 0%, #1e3a63 100%);
+  color: #ffffff;
   display: flex;
   flex-direction: column;
   justify-content: center;
 }
 
-.brand-badge {
-  width: 48px;
-  height: 48px;
-  display: grid;
-  place-items: center;
-  background: rgba(255, 255, 255, 0.2);
-  border-radius: 14px;
-  font-size: 1.4rem;
-  margin-bottom: 1rem;
+.brand-logo-wrap {
+  width: 72px;
+  height: 72px;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 1.2rem;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
 }
 
-.login-illustration h1 {
-  margin: 0 0 0.75rem;
-  font-size: 2rem;
+.brand-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
-.login-illustration p {
-  margin: 0 0 1rem;
+.login-brand h1 {
+  margin: 0 0 0.65rem;
+  font-size: 1.85rem;
+  font-weight: 800;
+}
+
+.brand-desc {
+  margin: 0 0 1.4rem;
+  font-size: 0.9rem;
   line-height: 1.6;
-  color: rgba(255, 255, 255, 0.9);
+  color: rgba(255, 255, 255, 0.82);
 }
 
-.login-illustration ul {
-  padding-left: 1.1rem;
-  margin: 0;
+.feature-list {
   display: grid;
+  gap: 0.55rem;
+}
+
+.feat-item {
+  display: flex;
+  align-items: center;
   gap: 0.6rem;
-  color: rgba(255, 255, 255, 0.95);
+  font-size: 0.86rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.08);
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
 }
 
 .login-panel {
@@ -143,17 +174,20 @@ async function login() {
   display: flex;
   flex-direction: column;
   justify-content: center;
+  background: #ffffff;
 }
 
-.login-panel h2 {
+.panel-head h2 {
   margin: 0 0 0.3rem;
-  color: #1f2937;
-  font-size: 1.6rem;
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: var(--brand-navy);
 }
 
 .subtitle {
-  margin: 0 0 1.4rem;
-  color: #64748b;
+  margin: 0 0 1.5rem;
+  color: var(--text-muted);
+  font-size: 0.88rem;
 }
 
 .login-form {
@@ -161,78 +195,38 @@ async function login() {
   gap: 1rem;
 }
 
-.form-group {
-  display: grid;
-  gap: 0.45rem;
-}
-
-.form-group label {
-  font-weight: 600;
-  color: #334155;
-}
-
-.form-group input {
+.login-btn {
   width: 100%;
-  padding: 0.85rem 0.95rem;
-  border: 1px solid #dbe2ea;
-  border-radius: 12px;
-  font-size: 1rem;
-  box-sizing: border-box;
-  transition: border-color 0.2s, box-shadow 0.2s;
-}
-
-.form-group input:focus {
-  outline: none;
-  border-color: #6366f1;
-  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.15);
+  padding: 0.8rem;
+  font-size: 0.95rem;
+  margin-top: 0.25rem;
 }
 
 .error-message {
   margin: 0;
-  color: #dc2626;
-  font-size: 0.95rem;
-}
-
-.login-form button {
-  width: 100%;
-  padding: 0.9rem 1rem;
-  border: none;
-  border-radius: 12px;
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-  color: white;
-  font-size: 1rem;
+  padding: 0.65rem 0.85rem;
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  border-radius: 10px;
+  font-size: 0.85rem;
   font-weight: 600;
-  cursor: pointer;
-  transition: transform 0.2s, box-shadow 0.2s;
-  box-shadow: 0 10px 24px rgba(99, 102, 241, 0.22);
-}
-
-.login-form button:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 14px 28px rgba(99, 102, 241, 0.28);
-}
-
-.login-form button:disabled {
-  opacity: 0.7;
-  cursor: wait;
-  transform: none;
 }
 
 .hint {
-  margin-top: 1rem;
-  color: #64748b;
-  font-size: 0.9rem;
-  line-height: 1.5;
+  margin: 1.25rem 0 0;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  text-align: center;
 }
 
-@media (max-width: 768px) {
+@media (max-width: 780px) {
   .login-card {
     grid-template-columns: 1fr;
   }
-
-  .login-illustration,
+  .login-brand,
   .login-panel {
-    padding: 1.5rem;
+    padding: 1.75rem 1.4rem;
   }
 }
 </style>

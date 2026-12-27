@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { onMounted, computed } from 'vue'
 import { useResepStore } from '../stores/resep'
 import { useBarangStore } from '../stores/barang'
@@ -9,6 +9,8 @@ import { getDB } from '../database/MobileDB'
 import { Capacitor } from '@capacitor/core'
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
+import PageHeader from '../components/ui/PageHeader.vue'
+import StatCard from '../components/ui/StatCard.vue'
 const resepStore = useResepStore()
 const barangStore = useBarangStore()
 const penjualanStore = usePenjualanStore()
@@ -451,65 +453,63 @@ const restoreDatabase = async (event: Event) => {
 </script>
 
 <template>
-  <div class="laporan-container">
-    <h1>📈 Laporan Keuangan & Penjualan</h1>
+  <div class="page-stack">
+    <PageHeader
+      eyebrow="Analitik, Export &amp; Pemulihan Data"
+      title="📈 Laporan &amp; Backup"
+      subtitle="Pantau performa penjualan bulanan, export laporan CSV, dan backup/restore database SQLite"
+    />
 
     <!-- Sales Stats Grid (Bulan Ini) -->
-    <div class="stats-title">Metrik Penjualan Bulan Ini</div>
-    <div class="stats-grid sales-metrics">
-      <div class="stat-card metric-sales">
-        <div class="stat-value">{{ salesStats.totalPorsiTerjual }} porsi</div>
-        <div class="stat-label">Porsi Terjual</div>
-      </div>
-      <div class="stat-card metric-revenue">
-        <div class="stat-value">Rp {{ salesStats.totalPendapatan.toLocaleString('id-ID') }}</div>
-        <div class="stat-label">Pendapatan Kotor</div>
-      </div>
-      <div class="stat-card metric-profit">
-        <div class="stat-value">Rp {{ salesStats.totalKeuntungan.toLocaleString('id-ID') }}</div>
-        <div class="stat-label">Keuntungan Bersih</div>
-      </div>
-      <div class="stat-card metric-margin">
-        <div class="stat-value">
-          {{ salesStats.totalPendapatan > 0 ? ((salesStats.totalKeuntungan / (salesStats.totalPendapatan - salesStats.totalKeuntungan)) * 100).toFixed(1) : '0' }}%
-        </div>
-        <div class="stat-label">Margin Keuntungan</div>
-      </div>
+    <div class="sec-label">Metrik Penjualan Bulan Ini</div>
+    <div class="kpi-grid">
+      <StatCard icon="🧁" label="Porsi Terjual" :value="`${salesStats.totalPorsiTerjual} porsi`" tone="indigo" />
+      <StatCard
+        icon="💵"
+        label="Pendapatan Kotor"
+        :value="`Rp ${salesStats.totalPendapatan.toLocaleString('id-ID')}`"
+        tone="navy"
+      />
+      <StatCard
+        icon="📈"
+        label="Keuntungan Bersih"
+        :value="`Rp ${salesStats.totalKeuntungan.toLocaleString('id-ID')}`"
+        tone="emerald"
+      />
+      <StatCard
+        icon="📊"
+        label="Margin Keuntungan"
+        :value="`${salesStats.totalPendapatan > 0 ? ((salesStats.totalKeuntungan / (salesStats.totalPendapatan - salesStats.totalKeuntungan)) * 100).toFixed(1) : '0'}%`"
+        tone="amber"
+      />
     </div>
 
     <!-- Inventory / General Stats -->
-    <div class="stats-title">Ringkasan Aset & Data</div>
-    <div class="stats-grid">
-      <div class="stat-card">
-        <div class="stat-value">{{ stats.totalResep }}</div>
-        <div class="stat-label">Total Resep</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value">{{ stats.totalBarang }}</div>
-        <div class="stat-label">Total Barang</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value">Rp {{ stats.totalHargaResep.toLocaleString('id-ID') }}</div>
-        <div class="stat-label">Total Nilai HPP Resep</div>
-      </div>
-      <div class="stat-card">
-        <div class="stat-value">{{ stats.totalStokBarang }}</div>
-        <div class="stat-label">Total Stok Barang</div>
-      </div>
+    <div class="sec-label">Ringkasan Aset &amp; Data</div>
+    <div class="kpi-grid">
+      <StatCard icon="📋" label="Total Resep" :value="stats.totalResep" tone="indigo" />
+      <StatCard icon="📦" label="Total Barang" :value="stats.totalBarang" tone="navy" />
+      <StatCard
+        icon="💰"
+        label="Total Nilai HPP Resep"
+        :value="`Rp ${stats.totalHargaResep.toLocaleString('id-ID')}`"
+        tone="emerald"
+      />
+      <StatCard icon="🧮" label="Total Stok Barang" :value="stats.totalStokBarang" tone="amber" />
     </div>
 
     <!-- Resep Terjual Detail -->
-    <div class="section">
-      <h2>🍳 Detail Resep Terjual (Bulan Ini)</h2>
-      <div v-if="salesStats.itemsSold.length" class="table-container">
-        <table class="table">
+    <section class="ui-card ui-card-pad">
+      <h2 class="sec-title">🍳 Detail Resep Terjual (Bulan Ini)</h2>
+      <div v-if="salesStats.itemsSold.length" class="ui-table-wrap">
+        <table class="ui-table">
           <thead>
             <tr>
               <th>No</th>
               <th>Nama Resep</th>
               <th>Jumlah Terjual</th>
-              <th>Total Pendapatan</th>
-              <th>Total Keuntungan</th>
+              <th class="text-right">Total Pendapatan</th>
+              <th class="text-right">Total Keuntungan</th>
             </tr>
           </thead>
           <tbody>
@@ -517,358 +517,139 @@ const restoreDatabase = async (event: Event) => {
               <td>{{ index + 1 }}</td>
               <td><strong>{{ item.nama }}</strong></td>
               <td>{{ item.jumlah }} porsi</td>
-              <td>Rp {{ item.totalHarga.toLocaleString('id-ID') }}</td>
-              <td class="text-profit">Rp {{ item.keuntungan.toLocaleString('id-ID') }}</td>
+              <td class="text-right">Rp {{ item.totalHarga.toLocaleString('id-ID') }}</td>
+              <td class="text-right text-profit">Rp {{ item.keuntungan.toLocaleString('id-ID') }}</td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div v-else class="empty">Belum ada resep terjual bulan ini</div>
-    </div>
+      <div v-else class="empty-inline">Belum ada resep terjual bulan ini</div>
+    </section>
 
     <!-- Riwayat Transaksi -->
-    <div class="section">
-      <h2>📜 Riwayat Transaksi Penjualan</h2>
-      <div v-if="penjualanStore.items.length" class="table-container">
-        <table class="table">
+    <section class="ui-card ui-card-pad">
+      <h2 class="sec-title">📜 Riwayat Transaksi Penjualan</h2>
+      <div v-if="penjualanStore.items.length" class="ui-table-wrap">
+        <table class="ui-table">
           <thead>
             <tr>
               <th>Waktu</th>
               <th>Nama Resep</th>
               <th>Porsi</th>
-              <th>Harga Jual/Porsi</th>
-              <th>Total Pendapatan</th>
-              <th>Total HPP</th>
-              <th>Keuntungan</th>
+              <th class="text-right">Harga Jual/Porsi</th>
+              <th class="text-right">Total Pendapatan</th>
+              <th class="text-right">Total HPP</th>
+              <th class="text-right">Keuntungan</th>
             </tr>
           </thead>
           <tbody>
             <tr v-for="sale in penjualanStore.items" :key="sale.id">
               <td>{{ sale.tanggal ? new Date(sale.tanggal).toLocaleString('id-ID') : '-' }}</td>
-              <td>{{ sale.namaResep }}</td>
+              <td class="fw-bold">{{ sale.namaResep }}</td>
               <td>{{ sale.jumlah }}</td>
-              <td>Rp {{ sale.hargaJual.toLocaleString('id-ID') }}</td>
-              <td>Rp {{ sale.totalHarga.toLocaleString('id-ID') }}</td>
-              <td>Rp {{ sale.totalHpp.toLocaleString('id-ID') }}</td>
-              <td class="text-profit">Rp {{ sale.keuntungan.toLocaleString('id-ID') }}</td>
+              <td class="text-right">Rp {{ sale.hargaJual.toLocaleString('id-ID') }}</td>
+              <td class="text-right">Rp {{ sale.totalHarga.toLocaleString('id-ID') }}</td>
+              <td class="text-right">Rp {{ sale.totalHpp.toLocaleString('id-ID') }}</td>
+              <td class="text-right text-profit">Rp {{ sale.keuntungan.toLocaleString('id-ID') }}</td>
             </tr>
           </tbody>
         </table>
       </div>
-      <div v-else class="empty">Belum ada riwayat transaksi penjualan</div>
-    </div>
+      <div v-else class="empty-inline">Belum ada riwayat transaksi penjualan</div>
+    </section>
 
-    <!-- Export Section -->
-    <div class="section">
-      <h2>📥 Export Data</h2>
-      <div class="export-buttons">
-        <button class="btn btn-export" @click="exportResepAsCSV">
-          📊 Export Resep & HPP (CSV)
-        </button>
-        <button class="btn btn-export" @click="exportBarangAsCSV">
-          📦 Export Barang (CSV)
-        </button>
-      </div>
-    </div>
+    <!-- Export & Backup Tools -->
+    <div class="tools-grid">
+      <section class="ui-card ui-card-pad">
+        <h2 class="sec-title">📥 Export Data (CSV)</h2>
+        <div class="tool-buttons">
+          <button class="ui-btn ui-btn-emerald" @click="exportResepAsCSV">
+            📊 Export Resep &amp; HPP (CSV)
+          </button>
+          <button class="ui-btn ui-btn-outline" @click="exportBarangAsCSV">
+            📦 Export Barang (CSV)
+          </button>
+        </div>
+      </section>
 
-    <!-- Backup Section -->
-    <div class="section">
-      <h2>💾 Backup Database</h2>
-      <div class="backup-buttons">
-        <button class="btn btn-backup" @click="backupDatabase">
-          💾 Download Backup
-        </button>
-        <label class="btn btn-restore">
-          📂 Restore Backup
-          <input type="file" accept=".json" @change="restoreDatabase" style="display: none" />
-        </label>
-      </div>
-      <p class="info">
-        Backup berisi semua data resep, barang, and transaksi penjualan.
-      </p>
+      <section class="ui-card ui-card-pad">
+        <h2 class="sec-title">💾 Backup &amp; Restore Database</h2>
+        <div class="tool-buttons">
+          <button class="ui-btn ui-btn-primary" @click="backupDatabase">
+            💾 Download Backup (.json)
+          </button>
+          <label class="ui-btn ui-btn-secondary">
+            📂 Restore Backup
+            <input type="file" accept=".json" @change="restoreDatabase" style="display: none" />
+          </label>
+        </div>
+        <p class="info-note">
+          Backup berisi seluruh data resep, barang, pesanan, invoice, dan transaksi penjualan.
+        </p>
+      </section>
     </div>
   </div>
 </template>
 
 <style scoped>
-.laporan-container {
+.page-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
   width: 100%;
 }
 
-h1 {
-  margin-bottom: 1.5rem;
-  color: #1f2937;
-  font-size: clamp(1.3rem, 5vw, 1.8rem);
+.sec-label {
+  font-size: 0.78rem;
   font-weight: 700;
-}
-
-h2 {
-  font-size: 1rem;
-  margin-bottom: 1rem;
-  color: #1e293b;
-  border-bottom: 2px solid #6366f1;
-  padding-bottom: 0.5rem;
-  font-weight: 700;
-}
-
-.stats-title {
-  font-size: 0.95rem;
-  font-weight: 700;
-  color: #4b5563;
-  margin: 1.5rem 0 0.75rem 0;
+  color: var(--text-muted);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
+  margin-bottom: -0.45rem;
 }
 
-.stats-grid {
+.kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 1.2rem;
-  margin-bottom: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(215px, 1fr));
+  gap: 1rem;
 }
 
-.stat-card {
-  background: rgba(255, 255, 255, 0.95);
-  border: 1px solid #e2e8f0;
-  border-radius: 16px;
-  padding: 1.4rem;
-  text-align: center;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
-  transition: all 0.3s;
-}
-
-.stat-card:hover {
-  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.1);
-  transform: translateY(-4px);
-}
-
-.stat-value {
-  font-size: 1.6rem;
+.sec-title {
+  margin: 0 0 0.9rem;
+  font-size: 1rem;
   font-weight: 800;
-  color: #1e293b;
-  margin-bottom: 0.35rem;
-  word-break: break-word;
+  color: var(--brand-navy);
+  padding-bottom: 0.45rem;
+  border-bottom: 2px solid var(--border-color);
 }
 
-.stat-label {
-  color: #64748b;
-  font-size: 0.8rem;
-  font-weight: 600;
-}
+.fw-bold { font-weight: 700; }
+.text-profit { color: var(--brand-emerald); font-weight: 700; }
 
-/* Sales Metric Highlights */
-.sales-metrics .stat-card {
-  border-left: 5px solid #cbd5e1;
-}
-
-.sales-metrics .metric-sales {
-  border-left-color: #6366f1;
-}
-.sales-metrics .metric-sales .stat-value {
-  color: #4f46e5;
-}
-
-.sales-metrics .metric-revenue {
-  border-left-color: #f59e0b;
-}
-.sales-metrics .metric-revenue .stat-value {
-  color: #d97706;
-}
-
-.sales-metrics .metric-profit {
-  border-left-color: #10b981;
-}
-.sales-metrics .metric-profit .stat-value {
-  color: #059669;
-}
-
-.sales-metrics .metric-margin {
-  border-left-color: #8b5cf6;
-}
-.sales-metrics .metric-margin .stat-value {
-  color: #7c3aed;
-}
-
-.section {
-  background: rgba(255, 255, 255, 0.95);
-  border: 1px solid #e2e8f0;
-  border-radius: 18px;
-  padding: 1.6rem;
-  margin-bottom: 1.5rem;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
-}
-
-.export-buttons,
-.backup-buttons {
-  display: flex;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  margin-bottom: 1rem;
-}
-
-.btn {
-  padding: 0.6rem 1.2rem;
-  border: none;
-  border-radius: 12px;
-  cursor: pointer;
-  transition: all 0.3s;
-  font-weight: 600;
-  font-size: 0.9rem;
-}
-
-.btn-export {
-  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
-  color: white;
-  flex: 1;
-  min-width: 180px;
-  box-shadow: 0 8px 16px rgba(99, 102, 241, 0.2);
-}
-
-.btn-export:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 20px rgba(99, 102, 241, 0.28);
-}
-
-.btn-backup {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: white;
-  flex: 1;
-  min-width: 180px;
-  box-shadow: 0 8px 16px rgba(16, 185, 129, 0.2);
-}
-
-.btn-backup:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 20px rgba(16, 185, 129, 0.28);
-}
-
-.btn-restore {
-  background: linear-gradient(135deg, #f59e0b 0%, #f97316 100%);
-  color: white;
-  flex: 1;
-  min-width: 180px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 8px 16px rgba(245, 158, 11, 0.2);
-}
-
-.btn-restore:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 20px rgba(245, 158, 11, 0.28);
-}
-
-.info {
-  color: #94a3b8;
-  font-size: 0.85rem;
-  margin: 0;
-}
-
-.table-container {
-  overflow-x: auto;
-  margin-top: 1rem;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 0.95rem;
-}
-
-.table thead {
-  background: #f8fafc;
-}
-
-.table th,
-.table td {
-  padding: 0.85rem;
-  text-align: left;
-  border-bottom: 1px solid #e2e8f0;
-  color: #334155;
-}
-
-.table th {
-  font-weight: 700;
-  color: #312e81;
-}
-
-.table tbody tr:hover {
-  background: #f8fafc;
-}
-
-.text-profit {
-  color: #059669;
-  font-weight: 700;
-}
-
-.empty {
-  padding: 2rem 1rem;
+.empty-inline {
+  padding: 1.25rem;
   text-align: center;
-  color: #64748b;
-  background: #f8fafc;
-  border-radius: 12px;
-  border: 1px dashed #cbd5e1;
+  background: var(--bg-subtle);
+  border-radius: 10px;
+  color: var(--text-muted);
+  font-size: 0.86rem;
 }
 
-/* Mobile Responsive */
-@media (max-width: 768px) {
-  h1 {
-    font-size: 1.2rem;
-    margin-bottom: 1rem;
-  }
+.tools-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 1rem;
+}
 
-  h2 {
-    font-size: 0.95rem;
-    margin-bottom: 0.75rem;
-  }
+.tool-buttons {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
 
-  .stats-grid {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 0.75rem;
-    margin-bottom: 1rem;
-  }
-
-  .stat-card {
-    padding: 1rem;
-  }
-
-  .stat-value {
-    font-size: 1.2rem;
-    margin-bottom: 0.25rem;
-  }
-
-  .stat-label {
-    font-size: 0.75rem;
-  }
-
-  .section {
-    padding: 1rem;
-    margin-bottom: 1rem;
-    border-radius: 12px;
-  }
-
-  .export-buttons,
-  .backup-buttons {
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-
-  .btn {
-    width: 100%;
-    padding: 0.6rem 1rem;
-    font-size: 0.85rem;
-    min-width: auto;
-  }
-
-  .table {
-    font-size: 0.85rem;
-  }
-
-  .table th,
-  .table td {
-    padding: 0.65rem;
-  }
+.info-note {
+  margin: 0.75rem 0 0;
+  font-size: 0.8rem;
+  color: var(--text-muted);
 }
 </style>

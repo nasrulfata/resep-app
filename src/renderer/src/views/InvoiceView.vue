@@ -7,6 +7,10 @@ import { Filesystem, Directory } from '@capacitor/filesystem'
 import { Share } from '@capacitor/share'
 import icahLogo from '../assets/icah-logo.png'
 import { generateInvoicePdfBytes, uint8ArrayToBase64 } from '../utils/invoicePdf'
+import PageHeader from '../components/ui/PageHeader.vue'
+import AppModal from '../components/ui/AppModal.vue'
+import EmptyState from '../components/ui/EmptyState.vue'
+import PaginationBar from '../components/ui/PaginationBar.vue'
 
 const invoiceStore = useInvoiceStore()
 const pesananStore = usePesananStore()
@@ -23,6 +27,7 @@ const selectedInvoice = ref<Invoice | null>(null)
 const showDetailModal = ref(false)
 const downloadingPdf = ref(false)
 const printingInv = ref(false)
+const logoFallbackVisible = ref(false)
 
 onMounted(async () => {
   await Promise.all([
@@ -31,9 +36,7 @@ onMounted(async () => {
   ])
 })
 
-const formatRupiah = (val: number) => {
-  return 'Rp' + Math.round(val || 0).toLocaleString('id-ID')
-}
+const formatRupiah = (val: number) => 'Rp' + Math.round(val || 0).toLocaleString('id-ID')
 
 const getHariIndonesia = (dateStr?: string) => {
   if (!dateStr) return '-'
@@ -65,7 +68,6 @@ const selectedItemsSubtotal = computed(() => {
   return selectedInvoice.value.items.reduce((sum, it) => sum + Number(it.subtotal || 0), 0)
 })
 
-const logoFallbackVisible = ref(false)
 watch(selectedInvoice, () => {
   logoFallbackVisible.value = false
 })
@@ -127,9 +129,7 @@ const printInvoice = async (inv?: Invoice | null) => {
   printingInv.value = true
   try {
     const res = await invoiceStore.printInvoice(target.id)
-    if (res?.success) {
-      return
-    }
+    if (res?.success) return
     if (res?.fallbackPrint) {
       if (!showDetailModal.value) {
         selectedInvoice.value = target
@@ -200,29 +200,27 @@ const downloadPdf = async (inv: Invoice) => {
 </script>
 
 <template>
-  <div class="module-container">
-    <div class="no-print">
-      <div class="page-header">
-        <div>
-          <span class="eyebrow">Tagihan &amp; Dokumen PDF</span>
-          <h1>📄 Invoice</h1>
-          <p class="subtitle">Generate, lihat detail, cetak, dan download PDF tagihan resmi ICAH's Homemade</p>
-        </div>
-      </div>
+  <div class="page-stack">
+    <div class="no-print page-stack">
+      <PageHeader
+        eyebrow="Tagihan &amp; Dokumen PDF"
+        title="📄 Invoice"
+        subtitle="Generate, lihat detail, cetak, dan download PDF tagihan resmi ICAH's Homemade"
+      />
 
-      <!-- Generate Invoice Box -->
-      <div class="generate-card">
+      <!-- Generate Invoice Card -->
+      <div class="ui-card ui-card-pad generate-box">
         <h3>⚡ Generate Invoice dari Pesanan</h3>
         <div class="generate-row">
-          <select v-model.number="selectedOrderId" class="order-select">
+          <select v-model.number="selectedOrderId" class="ui-select order-select">
             <option :value="0" disabled>-- Pilih Pesanan (yang belum memiliki invoice) --</option>
             <option v-for="p in pesananStore.pesananWithoutInvoice" :key="p.id" :value="p.id">
               {{ p.kodePesanan }} - {{ p.namaPemesan }} ({{ formatTanggalIndo(p.tanggalPesanan) }} | {{ formatRupiah(p.totalHarga) }})
             </option>
           </select>
-          <input v-model="tanggalInvoiceInput" type="date" class="date-input" />
+          <input v-model="tanggalInvoiceInput" type="date" class="ui-input date-w" />
           <button
-            class="btn btn-primary"
+            class="ui-btn ui-btn-primary"
             :disabled="!selectedOrderId"
             @click="handleGenerateInvoice"
           >
@@ -235,28 +233,33 @@ const downloadPdf = async (inv: Invoice) => {
       </div>
 
       <!-- Search & Filter -->
-      <div class="controls-card">
+      <div class="ui-card ui-card-pad filter-bar">
         <input
           v-model="searchQuery"
           type="text"
           placeholder="🔍 Cari nomor invoice (INV-...) atau nama pemesan..."
-          class="search-input"
+          class="ui-input search-flex"
         />
-        <input v-model="filterTanggal" type="date" class="date-input" title="Filter tanggal invoice" />
-        <button v-if="filterTanggal" class="btn btn-secondary btn-sm" @click="filterTanggal = ''">Reset Tanggal</button>
+        <input v-model="filterTanggal" type="date" class="ui-input date-w" title="Filter tanggal invoice" />
+        <button v-if="filterTanggal" class="ui-btn ui-btn-secondary ui-btn-sm" @click="filterTanggal = ''">
+          Reset Tanggal
+        </button>
       </div>
 
-      <div v-if="invoiceStore.loading" class="state-box">Memuat data invoice...</div>
-      <div v-else-if="invoiceStore.error" class="error-box">{{ invoiceStore.error }}</div>
-      <div v-else-if="filteredInvoices.length === 0" class="state-box">
-        Belum ada invoice yang sesuai.
-      </div>
+      <div v-if="invoiceStore.loading" class="ui-card ui-card-pad text-center">Memuat data invoice...</div>
+      <div v-else-if="invoiceStore.error" class="error-banner">{{ invoiceStore.error }}</div>
+      <EmptyState
+        v-else-if="filteredInvoices.length === 0"
+        icon="📄"
+        title="Belum ada invoice"
+        description="Pilih pesanan di atas untuk membuat invoice resmi pertama Anda."
+      />
 
       <template v-else>
-        <!-- Desktop Table View (wide screens) -->
-        <div class="table-card desktop-table">
-          <div class="table-responsive">
-            <table class="table">
+        <!-- Desktop Table -->
+        <div class="ui-card desktop-table">
+          <div class="ui-table-wrap">
+            <table class="ui-table">
               <thead>
                 <tr>
                   <th>Nomor Invoice</th>
@@ -272,15 +275,15 @@ const downloadPdf = async (inv: Invoice) => {
                 <tr v-for="inv in paginatedInvoices" :key="inv.id">
                   <td class="code-col">{{ inv.nomor_invoice }}</td>
                   <td>{{ inv.kode_pesanan }}</td>
-                  <td class="name-col">{{ inv.nama_pemesan }}</td>
+                  <td class="fw-bold">{{ inv.nama_pemesan }}</td>
                   <td>{{ getHariIndonesia(inv.tanggal_pesanan) }}, {{ formatTanggalIndo(inv.tanggal_pesanan) }}</td>
                   <td>{{ formatTanggalIndo(inv.tanggal_invoice) }}</td>
                   <td class="text-right price-col">{{ formatRupiah(inv.total) }}</td>
                   <td class="text-right">
                     <div class="action-group">
-                      <button class="btn btn-sm btn-outline" @click="openDetail(inv)">👁️ Detail</button>
-                      <button class="btn btn-sm btn-secondary" :disabled="printingInv" @click="printInvoice(inv)">🖨️ Cetak</button>
-                      <button class="btn btn-sm btn-primary" :disabled="downloadingPdf" @click="downloadPdf(inv)">⬇️ PDF</button>
+                      <button class="ui-btn ui-btn-outline ui-btn-xs" @click="openDetail(inv)">👁️ Detail</button>
+                      <button class="ui-btn ui-btn-secondary ui-btn-xs" :disabled="printingInv" @click="printInvoice(inv)">🖨️ Cetak</button>
+                      <button class="ui-btn ui-btn-primary ui-btn-xs" :disabled="downloadingPdf" @click="downloadPdf(inv)">⬇️ PDF</button>
                     </div>
                   </td>
                 </tr>
@@ -289,315 +292,242 @@ const downloadPdf = async (inv: Invoice) => {
           </div>
         </div>
 
-        <!-- Compact / Mobile Card List View -->
+        <!-- Compact / Mobile Cards -->
         <div class="compact-list">
-          <div v-for="inv in paginatedInvoices" :key="'inv-card-' + inv.id" class="inv-card">
+          <div v-for="inv in paginatedInvoices" :key="'inv-card-' + inv.id" class="ui-card inv-card">
             <div class="inv-card-top">
               <div>
                 <span class="code-col">{{ inv.nomor_invoice }}</span>
-                <span class="card-dot">•</span>
-                <span class="name-col">{{ inv.nama_pemesan }}</span>
+                <span class="card-dot">&bull;</span>
+                <span class="fw-bold">{{ inv.nama_pemesan }}</span>
               </div>
               <span class="price-col">{{ formatRupiah(inv.total) }}</span>
             </div>
 
             <div class="inv-card-grid">
-              <div>
-                <span class="meta-label">ID Pesanan:</span>
-                <span class="meta-val">{{ inv.kode_pesanan }}</span>
-              </div>
-              <div>
-                <span class="meta-label">Tanggal Pesanan:</span>
-                <span class="meta-val">{{ getHariIndonesia(inv.tanggal_pesanan) }}, {{ formatTanggalIndo(inv.tanggal_pesanan) }}</span>
-              </div>
-              <div>
-                <span class="meta-label">Tanggal Invoice:</span>
-                <span class="meta-val">{{ formatTanggalIndo(inv.tanggal_invoice) }}</span>
-              </div>
-              <div v-if="(inv.biaya_tambahan || 0) > 0">
-                <span class="meta-label">{{ inv.keterangan_tambahan || 'Biaya Kardus' }}:</span>
-                <span class="meta-val">{{ formatRupiah(inv.biaya_tambahan || 0) }}</span>
-              </div>
+              <div><span class="meta-lbl">ID Pesanan:</span> <b>{{ inv.kode_pesanan }}</b></div>
+              <div><span class="meta-lbl">Tgl Pesan:</span> <b>{{ getHariIndonesia(inv.tanggal_pesanan) }}, {{ formatTanggalIndo(inv.tanggal_pesanan) }}</b></div>
+              <div><span class="meta-lbl">Tgl Invoice:</span> <b>{{ formatTanggalIndo(inv.tanggal_invoice) }}</b></div>
             </div>
 
             <div class="inv-card-actions">
-              <button class="btn btn-sm btn-outline" @click="openDetail(inv)">👁️ Detail</button>
-              <button class="btn btn-sm btn-secondary" :disabled="printingInv" @click="printInvoice(inv)">🖨️ Cetak</button>
-              <button class="btn btn-sm btn-primary" :disabled="downloadingPdf" @click="downloadPdf(inv)">⬇️ Download PDF</button>
+              <button class="ui-btn ui-btn-outline ui-btn-xs" @click="openDetail(inv)">👁️ Detail</button>
+              <button class="ui-btn ui-btn-secondary ui-btn-xs" :disabled="printingInv" @click="printInvoice(inv)">🖨️ Cetak</button>
+              <button class="ui-btn ui-btn-primary ui-btn-xs" :disabled="downloadingPdf" @click="downloadPdf(inv)">⬇️ Download PDF</button>
             </div>
           </div>
         </div>
 
-        <!-- Pagination -->
-        <div class="pagination-card">
-          <span class="page-info">
-            Menampilkan {{ paginatedInvoices.length }} dari {{ filteredInvoices.length }} invoice (Hal {{ currentPage }} / {{ totalPages }})
-          </span>
-          <div class="page-buttons">
-            <button class="btn-page" :disabled="currentPage <= 1" @click="currentPage--">‹ Prev</button>
-            <button
-              v-for="page in totalPages"
-              :key="page"
-              :class="['btn-page', { active: page === currentPage }]"
-              @click="currentPage = page"
-            >
-              {{ page }}
-            </button>
-            <button class="btn-page" :disabled="currentPage >= totalPages" @click="currentPage++">Next ›</button>
-          </div>
-        </div>
+        <PaginationBar
+          v-model:currentPage="currentPage"
+          :totalPages="totalPages"
+          :totalItems="filteredInvoices.length"
+          :shownItems="paginatedInvoices.length"
+          itemLabel="invoice"
+        />
       </template>
     </div>
 
     <!-- Printable Invoice Detail Modal -->
-    <div v-if="showDetailModal && selectedInvoice" class="modal-overlay" @click.self="closeDetail">
-      <div class="modal-card modal-lg">
-        <div class="modal-header no-print">
-          <h2>Detail Tagihan ({{ selectedInvoice.nomor_invoice }})</h2>
-          <div class="modal-header-actions">
-            <button class="btn btn-sm btn-outline" :disabled="printingInv" @click="printInvoice(selectedInvoice)">
-              🖨️ Cetak Invoice
-            </button>
-            <button class="btn btn-sm btn-primary" :disabled="downloadingPdf" @click="downloadPdf(selectedInvoice)">
-              ⬇️ Download PDF
-            </button>
-            <button class="close-btn" @click="closeDetail">✕</button>
+    <AppModal
+      :show="showDetailModal && !!selectedInvoice"
+      :title="`Detail Tagihan (${selectedInvoice?.nomor_invoice || ''})`"
+      size="lg"
+      @close="closeDetail"
+    >
+      <template #header-actions>
+        <button
+          v-if="selectedInvoice"
+          class="ui-btn ui-btn-outline ui-btn-xs"
+          :disabled="printingInv"
+          @click="printInvoice(selectedInvoice)"
+        >
+          🖨️ Cetak
+        </button>
+        <button
+          v-if="selectedInvoice"
+          class="ui-btn ui-btn-primary ui-btn-xs"
+          :disabled="downloadingPdf"
+          @click="downloadPdf(selectedInvoice)"
+        >
+          ⬇️ PDF
+        </button>
+      </template>
+
+      <div v-if="selectedInvoice" class="invoice-sheet" id="printable-invoice">
+        <div class="inv-header">
+          <div class="inv-brand-wrap">
+            <img
+              v-if="!logoFallbackVisible"
+              :src="icahLogo"
+              alt="ICAH's Homemade Logo"
+              class="inv-brand-logo"
+              @error="logoFallbackVisible = true"
+            />
+            <div v-else class="inv-brand-fallback">IH</div>
+            <div>
+              <h2 class="inv-brand-name">ICAH's Homemade</h2>
+              <p class="inv-brand-tagline">Homemade Quality &amp; Freshly Made</p>
+            </div>
+          </div>
+          <div class="inv-right">
+            <h1 class="inv-title">INVOICE</h1>
+            <div class="inv-meta">
+              <div><strong>No. Invoice:</strong> {{ selectedInvoice.nomor_invoice }}</div>
+              <div><strong>Tanggal Invoice:</strong> {{ formatTanggalIndo(selectedInvoice.tanggal_invoice) }}</div>
+              <div><strong>ID Pesanan:</strong> {{ selectedInvoice.kode_pesanan }}</div>
+            </div>
           </div>
         </div>
 
-        <!-- Printable Invoice Sheet (A4 Portrait - ICAH's Homemade) -->
-        <div class="invoice-sheet" id="printable-invoice">
-          <div class="inv-header">
-            <div class="inv-brand-wrap">
-              <img
-                v-if="!logoFallbackVisible"
-                :src="icahLogo"
-                alt="ICAH's Homemade Logo"
-                class="inv-brand-logo"
-                @error="logoFallbackVisible = true"
-              />
-              <div v-else class="inv-brand-fallback">IH</div>
-              <div>
-                <h2 class="inv-brand-name">ICAH's Homemade</h2>
-                <p class="inv-brand-tagline">Homemade Quality &amp; Freshly Made</p>
-              </div>
-            </div>
-            <div class="inv-right">
-              <h1 class="inv-title">INVOICE</h1>
-              <div class="inv-meta">
-                <div><strong>No. Invoice:</strong> {{ selectedInvoice.nomor_invoice }}</div>
-                <div><strong>Tanggal Invoice:</strong> {{ formatTanggalIndo(selectedInvoice.tanggal_invoice) }}</div>
-                <div><strong>ID Pesanan:</strong> {{ selectedInvoice.kode_pesanan }}</div>
-              </div>
-            </div>
+        <div class="inv-info-box">
+          <div>
+            <p><strong>Nama Pemesan:</strong> {{ selectedInvoice.nama_pemesan }}</p>
+            <p><strong>ID Pesanan:</strong> {{ selectedInvoice.kode_pesanan }}</p>
           </div>
+          <div class="text-right">
+            <p><strong>Hari Pesanan:</strong> {{ getHariIndonesia(selectedInvoice.tanggal_pesanan) }}</p>
+            <p><strong>Tanggal Pesanan:</strong> {{ formatTanggalIndo(selectedInvoice.tanggal_pesanan) }}</p>
+          </div>
+        </div>
 
-          <div class="inv-info-box">
-            <div>
-              <p><strong>Nama Pemesan:</strong> {{ selectedInvoice.nama_pemesan }}</p>
-              <p><strong>ID Pesanan:</strong> {{ selectedInvoice.kode_pesanan }}</p>
-            </div>
-            <div class="text-right">
-              <p><strong>Hari Pesanan:</strong> {{ getHariIndonesia(selectedInvoice.tanggal_pesanan) }}</p>
-              <p><strong>Tanggal Pesanan:</strong> {{ formatTanggalIndo(selectedInvoice.tanggal_pesanan) }}</p>
-            </div>
-          </div>
+        <h4 class="inv-section-title">Detail Pesanan</h4>
+        <div class="ui-table-wrap">
+          <table class="inv-table">
+            <thead>
+              <tr>
+                <th style="width:45px;text-align:center;">No.</th>
+                <th>Nama Produk</th>
+                <th class="text-right">Harga Satuan</th>
+                <th class="text-center" style="width:100px;">Jumlah Item</th>
+                <th class="text-right">Subtotal</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(item, idx) in selectedInvoice.items" :key="idx">
+                <td class="text-center">{{ idx + 1 }}</td>
+                <td class="inv-prod-name">{{ item.nama_produk }}</td>
+                <td class="text-right">{{ formatRupiah(item.harga) }}</td>
+                <td class="text-center">{{ item.jumlah }}</td>
+                <td class="text-right fw-bold inv-navy">{{ formatRupiah(item.subtotal) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
-          <h4 class="inv-section-title">Detail Pesanan</h4>
-          <div class="table-responsive">
-            <table class="inv-table">
-              <thead>
-                <tr>
-                  <th style="width:45px;text-align:center;">No.</th>
-                  <th>Nama Produk</th>
-                  <th class="text-right">Harga Satuan</th>
-                  <th class="text-center" style="width:100px;">Jumlah Item</th>
-                  <th class="text-right">Subtotal</th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="(item, idx) in selectedInvoice.items" :key="idx">
-                  <td class="text-center">{{ idx + 1 }}</td>
-                  <td class="inv-prod-name">{{ item.nama_produk }}</td>
-                  <td class="text-right">{{ formatRupiah(item.harga) }}</td>
-                  <td class="text-center">{{ item.jumlah }}</td>
-                  <td class="text-right fw-bold inv-navy">{{ formatRupiah(item.subtotal) }}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          <div class="inv-summary">
-            <div class="inv-summary-box">
-              <div class="inv-sum-row">
-                <span>Total Jumlah Item</span>
-                <strong>{{ selectedItemsTotalQty }} item</strong>
-              </div>
-              <div class="inv-sum-row">
-                <span>Subtotal Produk</span>
-                <strong>{{ formatRupiah(selectedItemsSubtotal) }}</strong>
-              </div>
-              <div v-if="(selectedInvoice.biaya_tambahan || 0) > 0" class="inv-sum-row">
-                <span>{{ selectedInvoice.keterangan_tambahan || 'Biaya Kardus / Tambahan' }}</span>
-                <strong>{{ formatRupiah(selectedInvoice.biaya_tambahan || 0) }}</strong>
-              </div>
-              <div class="inv-grand-total">
-                <span>Total Seluruh Pesanan</span>
-                <span>{{ formatRupiah(selectedInvoice.total) }}</span>
-              </div>
+        <div class="inv-summary">
+          <div class="inv-summary-box">
+            <div class="inv-sum-row">
+              <span>Total Jumlah Item</span>
+              <strong>{{ selectedItemsTotalQty }} item</strong>
+            </div>
+            <div class="inv-sum-row">
+              <span>Subtotal Produk</span>
+              <strong>{{ formatRupiah(selectedItemsSubtotal) }}</strong>
+            </div>
+            <div v-if="(selectedInvoice.biaya_tambahan || 0) > 0" class="inv-sum-row">
+              <span>{{ selectedInvoice.keterangan_tambahan || 'Biaya Kardus / Tambahan' }}</span>
+              <strong>{{ formatRupiah(selectedInvoice.biaya_tambahan || 0) }}</strong>
+            </div>
+            <div class="inv-grand-total">
+              <span>Total Seluruh Pesanan</span>
+              <span>{{ formatRupiah(selectedInvoice.total) }}</span>
             </div>
           </div>
+        </div>
 
-          <div class="inv-notes">
-            <strong>Catatan:</strong> {{ selectedInvoice.catatan || '-' }}
-          </div>
+        <div class="inv-notes">
+          <strong>Catatan:</strong> {{ selectedInvoice.catatan || '-' }}
+        </div>
 
-          <div
-            v-if="selectedInvoice.paymentInfo && (selectedInvoice.paymentInfo.nomorRekening || selectedInvoice.paymentInfo.namaBank || selectedInvoice.paymentInfo.fotoQris)"
-            class="inv-payment-box"
-          >
-            <div class="inv-payment-left">
-              <div class="inv-payment-title">INFORMASI PEMBAYARAN</div>
-              <div v-if="selectedInvoice.paymentInfo.namaBank || selectedInvoice.paymentInfo.nomorRekening" class="inv-payment-bank">
-                <div v-if="selectedInvoice.paymentInfo.namaBank"><strong>Bank:</strong> {{ selectedInvoice.paymentInfo.namaBank }}</div>
-                <div v-if="selectedInvoice.paymentInfo.nomorRekening">
-                  <strong>No. Rekening:</strong>
-                  <span class="inv-rek-num">{{ selectedInvoice.paymentInfo.nomorRekening }}</span>
-                </div>
-                <div v-if="selectedInvoice.paymentInfo.atasNama"><strong>Atas Nama:</strong> {{ selectedInvoice.paymentInfo.atasNama }}</div>
+        <div
+          v-if="selectedInvoice.paymentInfo && (selectedInvoice.paymentInfo.nomorRekening || selectedInvoice.paymentInfo.namaBank || selectedInvoice.paymentInfo.fotoQris)"
+          class="inv-payment-box"
+        >
+          <div class="inv-payment-left">
+            <div class="inv-payment-title">INFORMASI PEMBAYARAN</div>
+            <div v-if="selectedInvoice.paymentInfo.namaBank || selectedInvoice.paymentInfo.nomorRekening" class="inv-payment-bank">
+              <div v-if="selectedInvoice.paymentInfo.namaBank"><strong>Bank:</strong> {{ selectedInvoice.paymentInfo.namaBank }}</div>
+              <div v-if="selectedInvoice.paymentInfo.nomorRekening">
+                <strong>No. Rekening:</strong>
+                <span class="inv-rek-num">{{ selectedInvoice.paymentInfo.nomorRekening }}</span>
               </div>
-            </div>
-            <div v-if="selectedInvoice.paymentInfo.fotoQris" class="inv-payment-qris">
-              <img :src="selectedInvoice.paymentInfo.fotoQris" alt="QRIS Pembayaran" class="inv-qris-img" />
-              <div class="inv-qris-caption">Scan QRIS</div>
+              <div v-if="selectedInvoice.paymentInfo.atasNama"><strong>Atas Nama:</strong> {{ selectedInvoice.paymentInfo.atasNama }}</div>
             </div>
           </div>
+          <div v-if="selectedInvoice.paymentInfo.fotoQris" class="inv-payment-qris">
+            <img :src="selectedInvoice.paymentInfo.fotoQris" alt="QRIS Pembayaran" class="inv-qris-img" />
+            <div class="inv-qris-caption">Scan QRIS</div>
+          </div>
+        </div>
 
-          <div class="inv-footer">
-            Terima kasih telah memesan di ICAH's Homemade. Made with Love.
-          </div>
+        <div class="inv-footer">
+          Terima kasih telah memesan di ICAH's Homemade. Made with Love.
         </div>
       </div>
-    </div>
+    </AppModal>
   </div>
 </template>
 
 <style scoped>
-.module-container { width: 100%; color: #1e293b; }
-
-.page-header {
+.page-stack {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1.25rem;
+  flex-direction: column;
+  gap: 1.15rem;
+  width: 100%;
 }
-.eyebrow {
-  display: inline-block;
-  font-size: 0.75rem;
+
+.generate-box {
+  border-left: 5px solid var(--brand-navy);
+}
+.generate-box h3 {
+  margin: 0 0 0.85rem;
+  color: var(--brand-navy);
+  font-size: 0.98rem;
   font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #4f46e5;
-  margin-bottom: 0.2rem;
 }
-.page-header h1 { margin: 0; color: #172D4D; font-size: clamp(1.4rem, 4vw, 1.85rem); font-weight: 800; }
-.subtitle { margin: 0.25rem 0 0; color: #64748b; font-size: 0.9rem; }
 
-.generate-card {
-  background: linear-gradient(135deg, #f4f6f9 0%, #ffffff 100%);
-  border: 1px solid #cbd5e1;
-  border-left: 5px solid #172D4D;
-  border-radius: 16px;
-  padding: 1.25rem;
-  margin-bottom: 1.25rem;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
-}
-.generate-card h3 { margin: 0 0 0.85rem; color: #172D4D; font-size: 1rem; font-weight: 700; }
-
-.generate-row {
+.generate-row,
+.filter-bar {
   display: flex;
   gap: 0.75rem;
   flex-wrap: wrap;
   align-items: center;
 }
 
-.order-select {
-  flex: 1;
-  min-width: 240px;
-  padding: 0.65rem 0.9rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 10px;
-  background: white;
-  font-size: 0.9rem;
-}
-
-.date-input {
-  padding: 0.65rem 0.9rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 10px;
-  background: white;
-  font-size: 0.9rem;
-}
-
-.hint-text { margin: 0.6rem 0 0; font-size: 0.82rem; color: #64748b; }
-
-.controls-card {
-  display: flex;
-  gap: 0.75rem;
-  background: white;
-  padding: 1rem;
-  border-radius: 14px;
-  border: 1px solid #e2e8f0;
-  margin-bottom: 1.25rem;
-  flex-wrap: wrap;
-}
-
-.search-input {
+.order-select,
+.search-flex {
   flex: 1;
   min-width: 220px;
-  padding: 0.65rem 0.9rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 10px;
-  font-size: 0.9rem;
 }
 
-.table-card {
-  background: white;
-  border-radius: 16px;
-  border: 1px solid #e2e8f0;
-  overflow: hidden;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.04);
+.date-w {
+  width: 175px;
 }
-.table-responsive { overflow-x: auto; }
-.table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
-.table th {
-  background: #f8fafc;
-  padding: 0.85rem 0.9rem;
-  text-align: left;
-  font-weight: 600;
-  color: #475569;
-  border-bottom: 1px solid #e2e8f0;
+
+.hint-text {
+  margin: 0.6rem 0 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
 }
-.table td { padding: 0.85rem 0.9rem; border-bottom: 1px solid #f1f5f9; vertical-align: middle; color: #1e293b; }
 
-.text-right { text-align: right !important; }
-.text-center { text-align: center !important; }
-.fw-bold { font-weight: 700; }
-.code-col { font-weight: 700; color: #4338ca; white-space: nowrap; }
-.name-col { font-weight: 700; color: #0f172a; }
-.price-col { font-weight: 700; color: #059669; white-space: nowrap; }
-
-.action-group { display: flex; gap: 0.35rem; justify-content: flex-end; }
-
-/* Compact Card View */
-.compact-list { display: none; flex-direction: column; gap: 0.85rem; }
-.inv-card {
-  background: white;
-  border: 1px solid #e2e8f0;
+.error-banner {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
   border-radius: 14px;
   padding: 1rem;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  text-align: center;
 }
+
+.code-col { font-weight: 800; color: var(--brand-navy); white-space: nowrap; }
+.price-col { font-weight: 800; color: var(--brand-emerald); white-space: nowrap; }
+.fw-bold { font-weight: 700; }
+.action-group { display: flex; gap: 0.35rem; justify-content: flex-end; }
+
+/* Mobile Cards */
+.compact-list { display: none; flex-direction: column; gap: 0.85rem; }
+.inv-card { padding: 1rem; }
 .inv-card-top {
   display: flex;
   justify-content: space-between;
@@ -608,16 +538,15 @@ const downloadPdf = async (inv: Invoice) => {
   margin-bottom: 0.65rem;
   flex-wrap: wrap;
 }
-.card-dot { margin: 0 0.4rem; color: #cbd5e1; }
+.card-dot { margin: 0 0.35rem; color: var(--border-strong); }
 .inv-card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 0.45rem;
   margin-bottom: 0.75rem;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
 }
-.meta-label { color: #64748b; margin-right: 0.35rem; }
-.meta-val { color: #0f172a; font-weight: 600; }
+.meta-lbl { color: var(--text-muted); }
 .inv-card-actions {
   display: flex;
   gap: 0.4rem;
@@ -626,95 +555,9 @@ const downloadPdf = async (inv: Invoice) => {
   padding-top: 0.7rem;
 }
 
-.pagination-card {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0.85rem 1rem;
-  background: white;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  margin-top: 0.85rem;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-.page-info { font-size: 0.82rem; color: #64748b; }
-.page-buttons { display: flex; gap: 0.3rem; flex-wrap: wrap; }
-.btn-page {
-  padding: 0.35rem 0.65rem;
-  border: 1px solid #cbd5e1;
-  background: white;
-  border-radius: 6px;
-  font-size: 0.8rem;
-  cursor: pointer;
-}
-.btn-page.active { background: #4338ca; color: white; border-color: #4338ca; }
-.btn-page:disabled { opacity: 0.5; cursor: not-allowed; }
-
-.state-box, .error-box {
-  background: white;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  padding: 2.5rem;
-  text-align: center;
-  color: #64748b;
-}
-.error-box { color: #b91c1c; background: #fef2f2; border-color: #fecaca; }
-
-.btn {
-  padding: 0.65rem 1.2rem;
-  border-radius: 10px;
-  font-weight: 600;
-  font-size: 0.9rem;
-  cursor: pointer;
-  border: none;
-}
-.btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.btn-primary { background: #172D4D; color: white; }
-.btn-primary:hover:not(:disabled) { background: #1e3a63; }
-.btn-secondary { background: #f1f5f9; color: #475569; }
-.btn-outline { background: white; border: 1px solid #172D4D; color: #172D4D; }
-.btn-outline:hover { background: #f4f6f9; }
-.btn-sm { padding: 0.4rem 0.8rem; font-size: 0.8rem; }
-
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(15, 23, 42, 0.5);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  padding: 1rem;
-}
-
-.modal-card {
-  background: white;
-  border-radius: 18px;
-  width: 100%;
-  max-width: 820px;
-  max-height: 92vh;
-  overflow-y: auto;
-  box-shadow: 0 20px 40px rgba(15, 23, 42, 0.2);
-}
-
-.modal-header {
-  padding: 1.1rem 1.4rem;
-  border-bottom: 1px solid #e2e8f0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-}
-.modal-header h2 { margin: 0; font-size: 1.1rem; color: #0f172a; }
-.modal-header-actions { display: flex; gap: 0.5rem; align-items: center; }
-.close-btn { background: none; border: none; font-size: 1.2rem; cursor: pointer; color: #64748b; margin-left: 0.5rem; }
-
 /* Invoice Sheet - ICAH's Homemade A4 Portrait Navy */
 .invoice-sheet {
-  padding: 2rem;
+  padding: 1.5rem;
   background: #ffffff;
   color: #1e293b;
   max-width: 794px;
@@ -725,9 +568,9 @@ const downloadPdf = async (inv: Invoice) => {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  border-bottom: 3px solid #172D4D;
+  border-bottom: 3px solid #172d4d;
   padding-bottom: 1.1rem;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.4rem;
   flex-wrap: wrap;
   gap: 1rem;
 }
@@ -753,41 +596,19 @@ const downloadPdf = async (inv: Invoice) => {
   width: 56px;
   height: 56px;
   border-radius: 12px;
-  background: #172D4D;
+  background: #172d4d;
   color: #ffffff;
   font-weight: 800;
   font-size: 1.25rem;
   display: flex;
   align-items: center;
   justify-content: center;
-  letter-spacing: 1px;
 }
 
-.inv-brand-name {
-  margin: 0;
-  font-size: 1.25rem;
-  font-weight: 800;
-  color: #172D4D;
-}
-
-.inv-brand-tagline {
-  margin: 0.15rem 0 0;
-  font-size: 0.8rem;
-  color: #64748b;
-}
-
-.inv-right {
-  text-align: right;
-}
-
-.inv-title {
-  margin: 0 0 0.35rem;
-  font-size: 1.85rem;
-  font-weight: 800;
-  color: #172D4D;
-  letter-spacing: 3px;
-}
-
+.inv-brand-name { margin: 0; font-size: 1.25rem; font-weight: 800; color: #172d4d; }
+.inv-brand-tagline { margin: 0.15rem 0 0; font-size: 0.8rem; color: #64748b; }
+.inv-right { text-align: right; }
+.inv-title { margin: 0 0 0.35rem; font-size: 1.85rem; font-weight: 800; color: #172d4d; letter-spacing: 3px; }
 .inv-meta { text-align: right; line-height: 1.65; font-size: 0.85rem; color: #334155; }
 
 .inv-info-box {
@@ -797,10 +618,9 @@ const downloadPdf = async (inv: Invoice) => {
   padding: 1rem 1.25rem;
   border-radius: 10px;
   border: 1px solid #e2e8f0;
-  margin-bottom: 1.5rem;
+  margin-bottom: 1.4rem;
   flex-wrap: wrap;
   gap: 1rem;
-  color: #1e293b;
 }
 .inv-info-box p { margin: 0.25rem 0; font-size: 0.9rem; color: #1e293b; }
 
@@ -809,16 +629,16 @@ const downloadPdf = async (inv: Invoice) => {
   font-size: 0.9rem;
   font-weight: 700;
   text-transform: uppercase;
-  color: #172D4D;
+  color: #172d4d;
   letter-spacing: 0.8px;
 }
 
-.inv-table { width: 100%; border-collapse: collapse; margin-bottom: 1.5rem; font-size: 0.9rem; }
-.inv-table th { background: #172D4D; color: #ffffff; padding: 0.75rem 0.9rem; text-align: left; }
+.inv-table { width: 100%; border-collapse: collapse; margin-bottom: 1.4rem; font-size: 0.9rem; }
+.inv-table th { background: #172d4d; color: #ffffff; padding: 0.75rem 0.9rem; text-align: left; }
 .inv-table td { padding: 0.75rem 0.9rem; border-bottom: 1px solid #e2e8f0; color: #334155; }
 .inv-table tbody tr:nth-child(even) td { background: #f8fafc; }
-.inv-prod-name { font-weight: 600; color: #172D4D !important; }
-.inv-navy { color: #172D4D !important; }
+.inv-prod-name { font-weight: 600; color: #172d4d !important; }
+.inv-navy { color: #172d4d !important; }
 
 .inv-summary { display: flex; justify-content: flex-end; }
 .inv-summary-box {
@@ -827,25 +647,24 @@ const downloadPdf = async (inv: Invoice) => {
   border: 1px solid #e2e8f0;
   border-radius: 10px;
   padding: 1rem;
-  color: #1e293b;
 }
 .inv-sum-row { display: flex; justify-content: space-between; margin-bottom: 0.6rem; font-size: 0.9rem; color: #334155; }
 .inv-grand-total {
   display: flex;
   justify-content: space-between;
-  border-top: 2px solid #172D4D;
+  border-top: 2px solid #172d4d;
   padding-top: 0.65rem;
   margin-top: 0.5rem;
   font-size: 1.08rem;
   font-weight: 800;
-  color: #172D4D;
+  color: #172d4d;
 }
 
 .inv-notes {
-  margin-top: 1.5rem;
+  margin-top: 1.35rem;
   background: #f4f6f9;
   border: 1px solid #e2e8f0;
-  border-left: 4px solid #172D4D;
+  border-left: 4px solid #172d4d;
   padding: 0.85rem 1rem;
   border-radius: 6px;
   font-size: 0.85rem;
@@ -853,7 +672,7 @@ const downloadPdf = async (inv: Invoice) => {
 }
 
 .inv-payment-box {
-  margin-top: 1.15rem;
+  margin-top: 1.1rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -867,12 +686,12 @@ const downloadPdf = async (inv: Invoice) => {
 .inv-payment-title {
   font-size: 0.8rem;
   font-weight: 800;
-  color: #172D4D;
+  color: #172d4d;
   letter-spacing: 0.05em;
   margin-bottom: 0.4rem;
 }
 .inv-payment-bank { font-size: 0.88rem; color: #334155; line-height: 1.6; }
-.inv-rek-num { font-weight: 800; color: #172D4D; margin-left: 0.25rem; font-size: 0.96rem; }
+.inv-rek-num { font-weight: 800; color: #172d4d; margin-left: 0.25rem; font-size: 0.96rem; }
 .inv-payment-qris { text-align: center; flex-shrink: 0; }
 .inv-qris-img {
   width: 112px;
@@ -886,7 +705,7 @@ const downloadPdf = async (inv: Invoice) => {
 .inv-qris-caption { font-size: 0.72rem; color: #64748b; margin-top: 0.2rem; font-weight: 600; }
 
 .inv-footer {
-  margin-top: 2rem;
+  margin-top: 1.8rem;
   padding-top: 1rem;
   border-top: 1px solid #e2e8f0;
   text-align: center;
@@ -900,20 +719,12 @@ const downloadPdf = async (inv: Invoice) => {
   .compact-list { display: flex; }
 }
 
+@media (max-width: 640px) {
+  .date-w { width: 100%; }
+  .invoice-sheet { padding: 0.5rem; }
+}
+
 @media print {
-  .no-print { display: none !important; }
-  .modal-overlay {
-    position: static !important;
-    background: none !important;
-    padding: 0 !important;
-    display: block !important;
-  }
-  .modal-card {
-    box-shadow: none !important;
-    max-width: 100% !important;
-    max-height: none !important;
-    overflow: visible !important;
-  }
   .invoice-sheet { padding: 0 !important; }
 }
 </style>

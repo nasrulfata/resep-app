@@ -1,16 +1,31 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { useResepStore } from '../stores/resep'
 import { usePenjualanStore } from '../stores/penjualan'
 import type { Resep } from '../stores/resep'
+import PageHeader from '../components/ui/PageHeader.vue'
+import AppModal from '../components/ui/AppModal.vue'
+import EmptyState from '../components/ui/EmptyState.vue'
 
 const router = useRouter()
 const resepStore = useResepStore()
 const penjualanStore = usePenjualanStore()
 
+const searchQuery = ref('')
+
 onMounted(() => {
   resepStore.fetchResep()
+})
+
+const filteredResep = computed(() => {
+  const q = searchQuery.value.toLowerCase().trim()
+  if (!q) return resepStore.items
+  return resepStore.items.filter(
+    (r) =>
+      r.nama.toLowerCase().includes(q) ||
+      (r.deskripsi && r.deskripsi.toLowerCase().includes(q))
+  )
 })
 
 const deleteResep = async (id: number) => {
@@ -75,524 +90,256 @@ const submitPenjualan = async () => {
 </script>
 
 <template>
-  <div class="resep-list-container">
-    <div class="header">
-      <h1>📋 Daftar Resep</h1>
-      <router-link to="/resep/create" class="btn btn-primary">+ Buat Resep Baru</router-link>
+  <div class="page-stack">
+    <PageHeader
+      eyebrow="Katalog &amp; HPP Produk"
+      title="📋 Daftar Resep"
+      subtitle="Master resep beserta HPP, harga jual per porsi, dan pencatatan penjualan langsung"
+    >
+      <template #actions>
+        <router-link to="/resep/create" class="ui-btn ui-btn-primary">+ Buat Resep Baru</router-link>
+      </template>
+    </PageHeader>
+
+    <div v-if="resepStore.items.length" class="ui-card ui-card-pad">
+      <input
+        v-model="searchQuery"
+        type="text"
+        placeholder="🔍 Cari nama resep atau deskripsi..."
+        class="ui-input"
+      />
     </div>
 
-    <div v-if="resepStore.loading" class="loading">Loading...</div>
+    <div v-if="resepStore.loading" class="ui-card ui-card-pad text-center">Memuat daftar resep...</div>
+    <div v-else-if="resepStore.error" class="error-banner">{{ resepStore.error }}</div>
+    <EmptyState
+      v-else-if="!resepStore.items.length"
+      icon="📋"
+      title="Belum ada resep"
+      description="Buat resep pertama Anda untuk menghitung HPP, overhead, dan harga jual."
+    >
+      <router-link to="/resep/create" class="ui-btn ui-btn-primary ui-btn-sm">+ Buat Resep Baru</router-link>
+    </EmptyState>
+    <EmptyState
+      v-else-if="!filteredResep.length"
+      icon="🔍"
+      title="Resep tidak ditemukan"
+      description="Coba kata kunci pencarian lain."
+    />
 
-    <div v-if="resepStore.error" class="error">{{ resepStore.error }}</div>
+    <div v-else class="resep-grid">
+      <article v-for="resep in filteredResep" :key="resep.id" class="ui-card resep-card">
+        <div class="rc-head">
+          <h3>{{ resep.nama }}</h3>
+          <span class="porsi-badge">{{ resep.porsi }} Pcs/Cup</span>
+        </div>
 
-    <div class="cards-container">
-      <div v-if="resepStore.items.length" class="cards">
-        <div v-for="resep in resepStore.items" :key="resep.id" class="card">
-          <div class="card-header">
-            <h3>{{ resep.nama }}</h3>
-            <span class="badge">{{ resep.porsi }} Pcs/Cup</span>
+        <p class="rc-desc">{{ resep.deskripsi || 'Tidak ada deskripsi' }}</p>
+
+        <div class="rc-metrics">
+          <div class="rc-row">
+            <span>HPP 1 Resep</span>
+            <strong>Rp {{ Math.round(resep.hpp || 0).toLocaleString('id-ID') }}</strong>
           </div>
-          <div class="card-body">
-            <p class="description">{{ resep.deskripsi }}</p>
-            <div class="info-grid">
-              <div class="info-item">
-                <span class="label">HPP 1 Resep:</span>
-                <span class="value">Rp {{ Math.round(resep.hpp || 0).toLocaleString('id-ID') }}</span>
-              </div>
-              <div class="info-item">
-                <span class="label">HPP per Pcs/Cup:</span>
-                <span class="value font-medium">Rp {{ Math.round(resep.hargaPerPorsi || 0).toLocaleString('id-ID') }}</span>
-              </div>
-              <div class="info-item">
-                <span class="label">Harga Jual/Pcs:</span>
-                <span class="value highlight-green">Rp {{ (resep.hargaJual || 0).toLocaleString('id-ID') }}</span>
-              </div>
-              <div class="info-item">
-                <span class="label">Keuntungan:</span>
-                <span :class="['value', (resep.keuntungan || 0) >= 0 ? 'profit-pos' : 'profit-neg']">
-                  {{ (resep.keuntungan || 0) >= 0 ? '+' : '' }}{{ (resep.keuntungan || 0).toFixed(1) }}%
-                </span>
-              </div>
-              <div class="info-item">
-                <span class="label">Output Resep:</span>
-                <span class="value">{{ resep.porsi }} pcs/cup</span>
-              </div>
-              <div class="info-item">
-                <span class="label">Bahan Baku:</span>
-                <span class="value">{{ resep.bahan.filter(b => b.jenis !== 'kemasan').length }} item</span>
-              </div>
-            </div>
+          <div class="rc-row">
+            <span>HPP per Pcs/Cup</span>
+            <strong>Rp {{ Math.round(resep.hargaPerPorsi || 0).toLocaleString('id-ID') }}</strong>
           </div>
-          <div class="card-footer">
-            <button class="btn btn-sm btn-jual" @click="openJualModal(resep)" title="Catat Penjualan">💰 Jual</button>
-            <button class="btn btn-sm btn-info" @click="viewDetail(resep.id!)">Detail</button>
-            <router-link :to="`/resep/${resep.id}/edit`" class="btn btn-sm btn-edit">Edit</router-link>
-            <button class="btn btn-sm btn-delete" @click="deleteResep(resep.id!)">Hapus</button>
+          <div class="rc-row">
+            <span>Harga Jual / Pcs</span>
+            <strong class="text-emerald">Rp {{ (resep.hargaJual || 0).toLocaleString('id-ID') }}</strong>
+          </div>
+          <div class="rc-row">
+            <span>Keuntungan</span>
+            <strong :class="(resep.keuntungan || 0) >= 0 ? 'text-emerald' : 'text-danger'">
+              {{ (resep.keuntungan || 0) >= 0 ? '+' : '' }}{{ (resep.keuntungan || 0).toFixed(1) }}%
+            </strong>
+          </div>
+          <div class="rc-row">
+            <span>Komponen Bahan</span>
+            <span>{{ resep.bahan.filter(b => b.jenis !== 'kemasan').length }} bahan</span>
           </div>
         </div>
-      </div>
-      <div v-else class="empty">
-        <p>Belum ada resep. <router-link to="/resep/create">Buat resep baru</router-link></p>
-      </div>
+
+        <div class="rc-foot">
+          <button class="ui-btn ui-btn-emerald ui-btn-xs" @click="openJualModal(resep)">💰 Jual</button>
+          <button class="ui-btn ui-btn-outline ui-btn-xs" @click="viewDetail(resep.id!)">Detail</button>
+          <router-link :to="`/resep/${resep.id}/edit`" class="ui-btn ui-btn-secondary ui-btn-xs">Edit</router-link>
+          <button class="ui-btn ui-btn-danger ui-btn-xs" @click="deleteResep(resep.id!)">Hapus</button>
+        </div>
+      </article>
     </div>
 
     <!-- Jual Modal -->
-    <div v-if="showJualModal" class="modal">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h2>💰 Catat Transaksi Penjualan</h2>
-          <button class="close-btn" @click="closeJualModal">&times;</button>
+    <AppModal
+      :show="showJualModal"
+      title="💰 Catat Transaksi Penjualan"
+      :subtitle="selectedResepForJual?.nama || ''"
+      size="sm"
+      @close="closeJualModal"
+    >
+      <div v-if="selectedResepForJual" class="jual-body">
+        <div class="ui-field">
+          <label class="ui-label">Jumlah Terjual (Pcs / Cup / Porsi)</label>
+          <input v-model.number="jualPorsi" type="number" min="1" class="ui-input" required />
         </div>
-        <div class="modal-body">
-          <p>Masukkan jumlah pcs / cup / porsi resep <strong>{{ selectedResepForJual?.nama }}</strong> yang terjual:</p>
-          <div class="form-group">
-            <label>Jumlah Terjual (Pcs / Cup / Porsi)</label>
-            <input v-model.number="jualPorsi" type="number" min="1" required />
+
+        <div class="jual-summary">
+          <div class="js-row">
+            <span>HPP per Pcs/Cup/Porsi:</span>
+            <span>Rp {{ Math.round(selectedResepForJual.hargaPerPorsi || 0).toLocaleString('id-ID') }}</span>
           </div>
-          <div class="summary-details">
-            <div class="detail-line">
-              <span>HPP per Pcs/Cup/Porsi:</span>
-              <span>Rp {{ Math.round(selectedResepForJual?.hargaPerPorsi || 0).toLocaleString('id-ID') }}</span>
-            </div>
-            <div class="detail-line">
-              <span>Harga Jual per Pcs/Cup/Porsi:</span>
-              <span>Rp {{ (selectedResepForJual?.hargaJual || 0).toLocaleString('id-ID') }}</span>
-            </div>
-            <div class="detail-line total">
-              <span>Total Pendapatan:</span>
-              <span>Rp {{ ((selectedResepForJual?.hargaJual || 0) * jualPorsi).toLocaleString('id-ID') }}</span>
-            </div>
+          <div class="js-row">
+            <span>Harga Jual per Pcs/Cup/Porsi:</span>
+            <span>Rp {{ (selectedResepForJual.hargaJual || 0).toLocaleString('id-ID') }}</span>
           </div>
-        </div>
-        <div class="modal-footer">
-          <button class="btn btn-secondary" @click="closeJualModal">Batal</button>
-          <button class="btn btn-primary" @click="submitPenjualan">Simpan Transaksi</button>
+          <div class="js-row">
+            <span>Total HPP ({{ jualPorsi }}x):</span>
+            <span>Rp {{ Math.round((selectedResepForJual.hargaPerPorsi || 0) * jualPorsi).toLocaleString('id-ID') }}</span>
+          </div>
+          <div class="js-row js-total">
+            <span>Total Pendapatan:</span>
+            <strong>Rp {{ Math.round((selectedResepForJual.hargaJual || 0) * jualPorsi).toLocaleString('id-ID') }}</strong>
+          </div>
+          <div class="js-row text-emerald">
+            <span>Total Keuntungan:</span>
+            <strong>
+              Rp {{ Math.round(((selectedResepForJual.hargaJual || 0) - (selectedResepForJual.hargaPerPorsi || 0)) * jualPorsi).toLocaleString('id-ID') }}
+            </strong>
+          </div>
         </div>
       </div>
-    </div>
+
+      <template #footer>
+        <button type="button" class="ui-btn ui-btn-secondary" @click="closeJualModal">Batal</button>
+        <button type="button" class="ui-btn ui-btn-emerald" @click="submitPenjualan">Simpan Penjualan</button>
+      </template>
+    </AppModal>
   </div>
 </template>
 
 <style scoped>
-.resep-list-container {
+.page-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
   width: 100%;
 }
 
-.header {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  margin-bottom: 2rem;
-  align-items: stretch;
+.error-banner {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+  border-radius: 14px;
+  padding: 1rem;
+  text-align: center;
 }
 
-.header h1 {
-  margin: 0;
-  color: #1f2937;
-  font-size: clamp(1.3rem, 5vw, 1.8rem);
-  font-weight: 700;
-}
-
-.cards-container {
-  min-height: 300px;
-}
-
-.cards {
+.resep-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 1.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 1rem;
 }
 
-.card {
-  background: rgba(255, 255, 255, 0.95);
-  border: 1px solid #e2e8f0;
-  border-radius: 16px;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
-  overflow: hidden;
-  transition: all 0.3s;
+.resep-card {
   display: flex;
   flex-direction: column;
+  overflow: hidden;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.resep-card:hover {
+  transform: translateY(-2px);
 }
 
-.card:hover {
-  box-shadow: 0 14px 28px rgba(15, 23, 42, 0.1);
-  transform: translateY(-4px);
-}
-
-.card-header {
-  background: linear-gradient(135deg, #4338ca 0%, #7c3aed 100%);
-  color: white;
-  padding: 1.2rem;
+.rc-head {
+  background: linear-gradient(135deg, #172d4d 0%, #254778 100%);
+  color: #ffffff;
+  padding: 1rem 1.15rem;
   display: flex;
   justify-content: space-between;
-  align-items: start;
-  gap: 1rem;
+  align-items: center;
+  gap: 0.75rem;
 }
 
-.card-header h3 {
-  margin: 0 0 0.5rem 0;
-  font-size: 1rem;
-  word-break: break-word;
-}
-
-.badge {
-  background: rgba(255, 255, 255, 0.3);
-  padding: 0.25rem 0.75rem;
-  border-radius: 20px;
-  font-size: 0.75rem;
+.rc-head h3 {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.card-body {
-  padding: 1rem;
-  flex: 1;
+.porsi-badge {
+  background: rgba(255, 255, 255, 0.2);
+  padding: 0.22rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  flex-shrink: 0;
 }
 
-.description {
-  color: #64748b;
-  margin-bottom: 1rem;
-  font-size: 0.9rem;
-  line-height: 1.4;
+.rc-desc {
+  margin: 0;
+  padding: 0.85rem 1.15rem 0;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  line-height: 1.45;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
-.info-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-}
-
-.info-item {
+.rc-metrics {
+  padding: 0.85rem 1.15rem;
   display: flex;
   flex-direction: column;
+  gap: 0.4rem;
+  flex: 1;
 }
 
-.info-item .label {
-  color: #94a3b8;
-  font-size: 0.8rem;
-  margin-bottom: 0.25rem;
-}
-
-.info-item .value {
-  font-weight: 700;
-  color: #1e293b;
-  font-size: 0.9rem;
-  word-break: break-word;
-}
-
-.info-item .value.highlight-green {
-  color: #16a34a;
-}
-
-.profit-pos {
-  color: #059669 !important;
-}
-
-.profit-neg {
-  color: #dc2626 !important;
-}
-
-.card-footer {
-  padding: 1rem;
-  border-top: 1px solid #e2e8f0;
+.rc-row {
   display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+  padding-bottom: 0.35rem;
+  border-bottom: 1px dashed #e2e8f0;
+}
+.rc-row:last-child { border-bottom: none; padding-bottom: 0; }
+
+.text-emerald { color: var(--brand-emerald); }
+.text-danger { color: var(--brand-danger); }
+
+.rc-foot {
+  padding: 0.8rem 1.15rem;
+  background: var(--bg-subtle);
+  border-top: 1px solid var(--border-color);
+  display: flex;
+  gap: 0.4rem;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  justify-content: space-between;
 }
 
-.empty {
-  text-align: center;
-  padding: 3rem 1rem;
-  background: linear-gradient(135deg, #f8fafc 0%, #f0f4ff 100%);
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  color: #64748b;
-}
-
-.empty a {
-  color: #6366f1;
-  text-decoration: none;
-  font-weight: 600;
-}
-
-.empty a:hover {
-  text-decoration: underline;
-}
-
-.loading,
-.error {
-  padding: 1rem;
-  border-radius: 8px;
-  margin-bottom: 1rem;
-}
-
-.loading {
-  background: #e3f2fd;
-  color: #1976d2;
-}
-
-.error {
-  background: #ffebee;
-  color: #d32f2f;
-}
-
-.btn {
-  padding: 0.5rem 1rem;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.3s;
-  font-weight: 600;
-  font-size: 0.85rem;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex: 1;
-  min-width: 60px;
-}
-
-.btn-primary {
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-  color: white;
-  width: 100%;
-  box-shadow: 0 10px 24px rgba(99, 102, 241, 0.2);
-  font-weight: 600;
+.jual-body { display: flex; flex-direction: column; gap: 1rem; }
+.jual-summary {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
   border-radius: 12px;
-}
-
-.btn-primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 14px 28px rgba(99, 102, 241, 0.28);
-}
-
-.btn-jual {
-  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
-  color: white;
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.15);
-}
-
-.btn-jual:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(99, 102, 241, 0.25);
-}
-
-.btn-info {
-  background: #f1f5f9;
-  color: #475569;
-  border: 1px solid #cbd5e1;
-}
-
-.btn-info:hover {
-  background: #e2e8f0;
-}
-
-.btn-edit {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: white;
-  box-shadow: 0 4px 12px rgba(16, 185, 129, 0.15);
-}
-
-.btn-edit:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(16, 185, 129, 0.25);
-}
-
-.btn-delete {
-  background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
-  color: white;
-  box-shadow: 0 4px 12px rgba(239, 68, 68, 0.15);
-}
-
-.btn-delete:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 6px 16px rgba(239, 68, 68, 0.25);
-}
-
-.btn-sm {
-  padding: 0.4rem 0.6rem;
-  font-size: 0.75rem;
-  flex: 1;
-}
-
-/* Modal */
-.modal {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: rgba(15, 23, 42, 0.6);
-  backdrop-filter: blur(4px);
+  padding: 0.9rem 1rem;
   display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 1000;
-  padding: 1rem;
-  overflow-y: auto;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.88rem;
 }
-
-.modal-content {
-  background: white;
-  border-radius: 20px;
-  width: 100%;
-  max-width: 500px;
-  box-shadow: 0 25px 50px rgba(15, 23, 42, 0.15);
-  max-height: 90vh;
-  overflow-y: auto;
-}
-
-.modal-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 1.5rem;
-  border-bottom: 1px solid #e2e8f0;
-}
-
-.modal-header h2 {
-  margin: 0;
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: #1e293b;
-  word-break: break-word;
-}
-
-.close-btn {
-  background: none;
-  border: none;
-  font-size: 1.5rem;
-  cursor: pointer;
-  color: #94a3b8;
-  flex-shrink: 0;
-}
-
-.modal-body {
-  padding: 1.5rem;
-}
-
-.form-group {
-  margin-bottom: 1rem;
-}
-
-.form-group label {
-  display: block;
-  margin-bottom: 0.5rem;
-  font-weight: 600;
-  color: #1f2937;
-}
-
-.form-group input,
-.form-group textarea {
-  width: 100%;
-  padding: 0.8rem;
-  border: 1.5px solid #cbd5e1;
-  border-radius: 10px;
-  font-family: inherit;
-  box-sizing: border-box;
-  font-size: 1rem;
-  color: #1f2937;
-}
-
-.form-group input:focus,
-.form-group textarea:focus {
-  outline: none;
-  border-color: #6366f1;
-  box-shadow: 0 0 0 4px rgba(99, 102, 241, 0.15);
-}
-
-.form-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-}
-
-.summary-details {
-  background: #f8fafc;
-  padding: 1rem;
-  border-radius: 12px;
-  margin-top: 1.25rem;
-}
-
-.detail-line {
-  display: flex;
-  justify-content: space-between;
-  padding: 0.4rem 0;
-  font-size: 0.9rem;
-  color: #64748b;
-}
-
-.detail-line.total {
-  border-top: 1.5px solid #cbd5e1;
-  padding-top: 0.65rem;
-  margin-top: 0.5rem;
-  font-weight: 800;
-  color: #1e293b;
-  font-size: 1.05rem;
-}
-
-.modal-footer {
-  padding: 1.5rem;
-  border-top: 1px solid #e2e8f0;
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
-}
-
-@media (max-width: 768px) {
-  .header {
-    align-items: stretch;
-  }
-
-  .header h1 {
-    font-size: 1.2rem;
-  }
-
-  .cards {
-    grid-template-columns: 1fr;
-    gap: 1rem;
-  }
-
-  .card-footer {
-    flex-direction: column;
-  }
-
-  .btn {
-    width: 100%;
-    min-width: auto;
-  }
-
-  .btn-sm {
-    width: 100%;
-  }
-
-  .modal {
-    padding: 0.5rem;
-  }
-
-  .modal-content {
-    border-radius: 12px;
-  }
-
-  .modal-header {
-    padding: 1rem;
-  }
-
-  .modal-body {
-    padding: 1rem;
-  }
-
-  .modal-footer {
-    padding: 1rem;
-  }
-
-  .form-row {
-    grid-template-columns: 1fr;
-    gap: 0.5rem;
-  }
+.js-row { display: flex; justify-content: space-between; color: var(--text-secondary); }
+.js-total {
+  border-top: 1px dashed var(--border-strong);
+  padding-top: 0.45rem;
+  margin-top: 0.2rem;
+  color: var(--brand-navy);
+  font-size: 0.98rem;
 }
 </style>

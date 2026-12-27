@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { useProfilStore } from '../stores/profil'
 import type { Profil } from '../stores/profil'
+import PageHeader from '../components/ui/PageHeader.vue'
 
 const auth = useAuthStore()
 const profilStore = useProfilStore()
@@ -98,178 +99,141 @@ const saveProfil = async () => {
 </script>
 
 <template>
-  <div class="profil-container">
-    <h1>👤 Profil Pengguna</h1>
+  <div class="page-stack">
+    <PageHeader
+      eyebrow="Pengaturan Akun &amp; Pembayaran"
+      title="👤 Profil &amp; Master Rekening"
+      subtitle="Kelola data pengguna, informasi rekening bank, dan foto QRIS yang tampil di Invoice"
+    >
+      <template #actions>
+        <button v-if="!isEditing" class="ui-btn ui-btn-primary" @click="startEdit">✏️ Edit Profil &amp; Rekening</button>
+      </template>
+    </PageHeader>
 
-    <div class="profil-card">
-      <div v-if="!isEditing" class="profil-view">
-        <div class="profil-header">
-          <div class="avatar">{{ auth.user?.nama.charAt(0).toUpperCase() }}</div>
-          <div class="user-info">
+    <div v-if="!isEditing" class="profil-grid">
+      <!-- Profile Summary Card -->
+      <section class="ui-card ui-card-pad">
+        <div class="profil-hero">
+          <div class="avatar">{{ (auth.user?.nama || 'U').charAt(0).toUpperCase() }}</div>
+          <div>
             <h2>{{ form.nama || auth.user?.nama }}</h2>
-            <p class="role">Role: {{ auth.user?.role === 'admin' ? 'Administrator' : 'User' }}</p>
+            <span class="role-badge">{{ auth.user?.role === 'admin' ? 'Administrator' : 'User' }}</span>
           </div>
         </div>
 
-        <div class="profil-details">
-          <div class="section">
-            <h3>📧 Informasi Kontak</h3>
-            <div class="detail-row">
-              <span class="label">Email:</span>
-              <span class="value">{{ form.email || '-' }}</span>
-            </div>
-            <div class="detail-row">
-              <span class="label">No. Telepon:</span>
-              <span class="value">{{ form.noTelp || '-' }}</span>
-            </div>
-          </div>
+        <h3 class="sec-title">📧 Informasi Kontak &amp; Pekerjaan</h3>
+        <div class="info-list">
+          <div class="info-row"><span>Email</span><strong>{{ form.email || '-' }}</strong></div>
+          <div class="info-row"><span>No. Telepon</span><strong>{{ form.noTelp || '-' }}</strong></div>
+          <div class="info-row"><span>Perusahaan</span><strong>{{ form.perusahaan || '-' }}</strong></div>
+          <div class="info-row"><span>Jabatan</span><strong>{{ form.jabatan || '-' }}</strong></div>
+        </div>
 
-          <div class="section">
-            <h3>📍 Alamat</h3>
-            <div class="detail-row">
-              <span class="label">Alamat:</span>
-              <span class="value">{{ form.alamat || '-' }}</span>
-            </div>
-            <div class="detail-row">
-              <span class="label">Kota:</span>
-              <span class="value">{{ form.kota || '-' }}</span>
-            </div>
-            <div class="detail-row">
-              <span class="label">Provinsi:</span>
-              <span class="value">{{ form.provinsi || '-' }}</span>
-            </div>
-            <div class="detail-row">
-              <span class="label">Kode Pos:</span>
-              <span class="value">{{ form.kodePos || '-' }}</span>
-            </div>
-          </div>
+        <h3 class="sec-title" style="margin-top: 1.25rem;">📍 Alamat</h3>
+        <div class="info-list">
+          <div class="info-row"><span>Alamat</span><strong>{{ form.alamat || '-' }}</strong></div>
+          <div class="info-row"><span>Kota / Provinsi</span><strong>{{ form.kota || '-' }}, {{ form.provinsi || '-' }}</strong></div>
+          <div class="info-row"><span>Kode Pos</span><strong>{{ form.kodePos || '-' }}</strong></div>
+        </div>
+      </section>
 
-          <div class="section">
-            <h3>💼 Pekerjaan</h3>
-            <div class="detail-row">
-              <span class="label">Perusahaan:</span>
-              <span class="value">{{ form.perusahaan || '-' }}</span>
-            </div>
-            <div class="detail-row">
-              <span class="label">Jabatan:</span>
-              <span class="value">{{ form.jabatan || '-' }}</span>
-            </div>
-          </div>
+      <!-- Master Rekening & QRIS Card -->
+      <section class="ui-card ui-card-pad payment-card">
+        <h3 class="sec-title">💳 Master Rekening &amp; QRIS (Untuk Invoice)</h3>
+        <div class="info-list">
+          <div class="info-row"><span>Nama Bank</span><strong>{{ form.namaBank || '-' }}</strong></div>
+          <div class="info-row"><span>Nomor Rekening</span><strong class="rek-text">{{ form.nomorRekening || '-' }}</strong></div>
+          <div class="info-row"><span>Atas Nama</span><strong>{{ form.atasNama || '-' }}</strong></div>
+        </div>
 
-          <div class="section">
-            <h3>💳 Master Rekening &amp; QRIS (Untuk Invoice)</h3>
-            <div class="detail-row">
-              <span class="label">Nama Bank:</span>
-              <span class="value">{{ form.namaBank || '-' }}</span>
+        <div class="qris-box">
+          <div class="ui-label">Foto QRIS Pembayaran</div>
+          <img v-if="form.fotoQris" :src="form.fotoQris" alt="QRIS" class="qris-preview" />
+          <div v-else class="qris-empty">Belum ada foto QRIS diunggah</div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Edit Mode -->
+    <div v-else class="ui-card ui-card-pad">
+      <div class="edit-sections">
+        <div>
+          <h3 class="sec-title">1. Informasi Pribadi &amp; Pekerjaan</h3>
+          <div class="form-grid-2">
+            <div class="ui-field">
+              <label class="ui-label">Nama Lengkap</label>
+              <input v-model="form.nama" type="text" class="ui-input" />
             </div>
-            <div class="detail-row">
-              <span class="label">Nomor Rekening:</span>
-              <span class="value">{{ form.nomorRekening || '-' }}</span>
+            <div class="ui-field">
+              <label class="ui-label">Email</label>
+              <input v-model="form.email" type="email" class="ui-input" />
             </div>
-            <div class="detail-row">
-              <span class="label">Atas Nama:</span>
-              <span class="value">{{ form.atasNama || '-' }}</span>
+            <div class="ui-field">
+              <label class="ui-label">No. Telepon</label>
+              <input v-model="form.noTelp" type="tel" class="ui-input" />
             </div>
-            <div class="detail-row">
-              <span class="label">Foto QRIS:</span>
-              <span class="value">
-                <img v-if="form.fotoQris" :src="form.fotoQris" alt="QRIS" class="qris-preview" />
-                <span v-else>-</span>
-              </span>
+            <div class="ui-field">
+              <label class="ui-label">Perusahaan</label>
+              <input v-model="form.perusahaan" type="text" class="ui-input" />
+            </div>
+            <div class="ui-field">
+              <label class="ui-label">Jabatan</label>
+              <input v-model="form.jabatan" type="text" class="ui-input" />
             </div>
           </div>
         </div>
 
-        <div class="actions">
-          <button class="btn btn-primary" @click="startEdit">✏️ Edit Profil</button>
-        </div>
-      </div>
-
-      <div v-else class="profil-edit">
-        <h2>Edit Profil</h2>
-        <div class="form-section">
-          <h3>Informasi Pribadi</h3>
-          <div class="form-group">
-            <label>Nama Lengkap</label>
-            <input v-model="form.nama" type="text" />
+        <div>
+          <h3 class="sec-title">2. Alamat</h3>
+          <div class="ui-field" style="margin-bottom: 0.85rem;">
+            <label class="ui-label">Alamat Lengkap</label>
+            <textarea v-model="form.alamat" rows="2" class="ui-textarea"></textarea>
           </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label>Email</label>
-              <input v-model="form.email" type="email" />
+          <div class="form-grid-3">
+            <div class="ui-field">
+              <label class="ui-label">Kota</label>
+              <input v-model="form.kota" type="text" class="ui-input" />
             </div>
-            <div class="form-group">
-              <label>No. Telepon</label>
-              <input v-model="form.noTelp" type="tel" />
+            <div class="ui-field">
+              <label class="ui-label">Provinsi</label>
+              <input v-model="form.provinsi" type="text" class="ui-input" />
+            </div>
+            <div class="ui-field">
+              <label class="ui-label">Kode Pos</label>
+              <input v-model="form.kodePos" type="text" class="ui-input" />
             </div>
           </div>
         </div>
 
-        <div class="form-section">
-          <h3>Alamat</h3>
-          <div class="form-group">
-            <label>Alamat Lengkap</label>
-            <textarea v-model="form.alamat" rows="3"></textarea>
-          </div>
-          <div class="form-row">
-            <div class="form-group">
-              <label>Kota</label>
-              <input v-model="form.kota" type="text" />
+        <div>
+          <h3 class="sec-title">3. Master Rekening &amp; Foto QRIS (Tampil di Invoice)</h3>
+          <div class="form-grid-3" style="margin-bottom: 0.85rem;">
+            <div class="ui-field">
+              <label class="ui-label">Nama Bank</label>
+              <input v-model="form.namaBank" type="text" placeholder="Contoh: BCA / BRI / Mandiri" class="ui-input" />
             </div>
-            <div class="form-group">
-              <label>Provinsi</label>
-              <input v-model="form.provinsi" type="text" />
+            <div class="ui-field">
+              <label class="ui-label">Nomor Rekening</label>
+              <input v-model="form.nomorRekening" type="text" placeholder="Contoh: 1234567890" class="ui-input" />
             </div>
-            <div class="form-group">
-              <label>Kode Pos</label>
-              <input v-model="form.kodePos" type="text" />
+            <div class="ui-field">
+              <label class="ui-label">Atas Nama Rekening</label>
+              <input v-model="form.atasNama" type="text" placeholder="Contoh: ICAH's Homemade" class="ui-input" />
             </div>
           </div>
-        </div>
-
-        <div class="form-section">
-          <h3>Pekerjaan</h3>
-          <div class="form-row">
-            <div class="form-group">
-              <label>Perusahaan</label>
-              <input v-model="form.perusahaan" type="text" />
-            </div>
-            <div class="form-group">
-              <label>Jabatan</label>
-              <input v-model="form.jabatan" type="text" />
-            </div>
-          </div>
-        </div>
-
-        <div class="form-section">
-          <h3>💳 Master Rekening &amp; Foto QRIS (Tampil di Invoice)</h3>
-          <div class="form-row">
-            <div class="form-group">
-              <label>Nama Bank</label>
-              <input v-model="form.namaBank" type="text" placeholder="Contoh: BCA / BRI / Mandiri" />
-            </div>
-            <div class="form-group">
-              <label>Nomor Rekening</label>
-              <input v-model="form.nomorRekening" type="text" placeholder="Contoh: 1234567890" />
-            </div>
-          </div>
-          <div class="form-group">
-            <label>Atas Nama Rekening</label>
-            <input v-model="form.atasNama" type="text" placeholder="Contoh: ICAH's Homemade" />
-          </div>
-          <div class="form-group">
-            <label>Upload Foto QRIS</label>
-            <input type="file" accept="image/*" @change="handleQrisUpload" />
+          <div class="ui-field">
+            <label class="ui-label">Upload Foto QRIS</label>
+            <input type="file" accept="image/*" class="ui-input" @change="handleQrisUpload" />
             <div v-if="form.fotoQris" class="qris-edit-preview">
               <img :src="form.fotoQris" alt="Preview QRIS" class="qris-preview" />
-              <button type="button" class="btn-remove-qris" @click="removeQris">🗑️ Hapus QRIS</button>
+              <button type="button" class="ui-btn ui-btn-danger ui-btn-sm" @click="removeQris">🗑️ Hapus QRIS</button>
             </div>
           </div>
         </div>
 
-        <div class="actions">
-          <button class="btn btn-secondary" @click="cancelEdit">Batal</button>
-          <button class="btn btn-primary" @click="saveProfil">Simpan Profil</button>
+        <div class="edit-footer">
+          <button type="button" class="ui-btn ui-btn-secondary" @click="cancelEdit">Batal</button>
+          <button type="button" class="ui-btn ui-btn-primary" @click="saveProfil">💾 Simpan Profil</button>
         </div>
       </div>
     </div>
@@ -277,194 +241,108 @@ const saveProfil = async () => {
 </template>
 
 <style scoped>
-.profil-container {
+.page-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
   width: 100%;
 }
 
-h1 {
-  margin-bottom: 1.5rem;
-  color: #333;
-  font-size: clamp(1.3rem, 5vw, 1.8rem);
+.profil-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 1rem;
 }
 
-.profil-card {
-  background: rgba(255, 255, 255, 0.95);
-  border: 1px solid #e2e8f0;
-  border-radius: 18px;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
-  padding: 1.8rem;
-}
-
-.profil-header {
+.profil-hero {
   display: flex;
   align-items: center;
-  gap: 1.5rem;
-  margin-bottom: 1.5rem;
-  padding-bottom: 1.5rem;
-  border-bottom: 2px solid #e0e0e0;
+  gap: 1rem;
+  padding-bottom: 1.1rem;
+  margin-bottom: 1.1rem;
+  border-bottom: 1px solid var(--border-color);
 }
 
 .avatar {
-  width: 90px;
-  height: 90px;
+  width: 64px;
+  height: 64px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #4338ca 0%, #7c3aed 100%);
-  color: white;
+  background: var(--brand-navy);
+  color: #ffffff;
+  font-size: 1.6rem;
+  font-weight: 800;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 2rem;
-  font-weight: bold;
   flex-shrink: 0;
-  box-shadow: 0 10px 24px rgba(99, 102, 241, 0.25);
 }
 
-.user-info h2 {
-  margin: 0 0 0.35rem 0;
-  color: #333;
-  font-size: 1.2rem;
+.profil-hero h2 { margin: 0 0 0.25rem; font-size: 1.15rem; color: var(--brand-navy); }
+.role-badge {
+  display: inline-block;
+  background: #e0e7ff;
+  color: #3730a3;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.18rem 0.6rem;
+  border-radius: 999px;
 }
 
-.role {
-  margin: 0;
-  color: #999;
-  font-size: 0.9rem;
-}
-
-.profil-details {
-  margin-bottom: 1.5rem;
-}
-
-.section {
-  margin-bottom: 1.2rem;
-}
-
-.section h3 {
+.sec-title {
+  margin: 0 0 0.75rem;
   font-size: 0.95rem;
-  margin: 0 0 0.75rem 0;
-  color: #555;
-  border-bottom: 2px solid #667eea;
-  padding-bottom: 0.35rem;
+  font-weight: 800;
+  color: var(--brand-navy);
+  padding-bottom: 0.4rem;
+  border-bottom: 2px solid var(--border-color);
 }
 
-.detail-row {
+.info-list { display: flex; flex-direction: column; gap: 0.45rem; }
+.info-row {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
-  padding: 0.6rem 0;
-  border-bottom: 1px solid #f0f0f0;
-  gap: 1rem;
+  gap: 0.75rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px dashed #e2e8f0;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
   flex-wrap: wrap;
 }
+.info-row:last-child { border-bottom: none; }
 
-.detail-row:last-child {
-  border-bottom: none;
-}
+.payment-card { border-left: 5px solid var(--brand-navy); }
+.rek-text { color: var(--brand-navy); font-size: 0.98rem; }
 
-.label {
-  font-weight: 600;
-  color: #555;
-  min-width: 120px;
-  flex-shrink: 0;
-}
-
-.value {
-  color: #333;
-  text-align: right;
-  flex: 1;
-  word-break: break-word;
-}
-
-.form-section {
-  margin-bottom: 1.5rem;
-}
-
-.form-section h3 {
-  font-size: 0.95rem;
-  margin: 0 0 0.75rem 0;
-  color: #555;
-  border-bottom: 2px solid #667eea;
-  padding-bottom: 0.35rem;
-}
-
-.form-group {
-  margin-bottom: 1rem;
-}
-
-.form-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
-}
-
-.form-group label {
-  display: block;
-  margin-bottom: 0.5rem;
-  font-weight: 500;
-  color: #333;
-  font-size: 0.95rem;
-}
-
-.form-group input,
-.form-group textarea {
-  width: 100%;
-  padding: 0.75rem;
-  border: 1px solid #ddd;
-  border-radius: 5px;
-  font-family: inherit;
-  box-sizing: border-box;
-  font-size: 1rem;
-}
-
-.form-group input:focus,
-.form-group textarea:focus {
-  outline: none;
-  border-color: #667eea;
-  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
-}
-
-.actions {
+.qris-box {
+  margin-top: 1.1rem;
   display: flex;
-  justify-content: flex-end;
-  gap: 1rem;
-  margin-top: 1.5rem;
-}
-
-.btn {
-  padding: 0.75rem 1.5rem;
-  border: none;
-  border-radius: 5px;
-  cursor: pointer;
-  transition: all 0.3s;
-  font-weight: 500;
-}
-
-.btn-primary {
-  background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
-  color: white;
-  box-shadow: 0 10px 24px rgba(99, 102, 241, 0.2);
-}
-
-.btn-primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 14px 28px rgba(99, 102, 241, 0.28);
-}
-
-.btn-secondary {
-  background: #e5e7eb;
-  color: #1f2937;
-  font-weight: 600;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 .qris-preview {
-  max-width: 160px;
+  max-width: 170px;
   max-height: 200px;
   border-radius: 10px;
-  border: 1px solid #cbd5e1;
+  border: 1px solid var(--border-strong);
   object-fit: contain;
   background: #ffffff;
   padding: 4px;
 }
+
+.qris-empty {
+  padding: 1.25rem;
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border-strong);
+  border-radius: 10px;
+  color: var(--text-muted);
+  font-size: 0.84rem;
+  text-align: center;
+}
+
+.edit-sections { display: flex; flex-direction: column; gap: 1.35rem; }
+.form-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; }
+.form-grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.85rem; }
 
 .qris-edit-preview {
   margin-top: 0.75rem;
@@ -474,105 +352,15 @@ h1 {
   flex-wrap: wrap;
 }
 
-.btn-remove-qris {
-  background: #fee2e2;
-  color: #b91c1c;
-  border: 1px solid #fecaca;
-  padding: 0.45rem 0.85rem;
-  border-radius: 8px;
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
+.edit-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border-color);
 }
 
-.btn-secondary:hover {
-  background: #d1d5db;
-}
-
-/* Mobile Responsive */
-@media (max-width: 768px) {
-  .profil-card {
-    padding: 1rem;
-  }
-
-  .profil-header {
-    gap: 1rem;
-    margin-bottom: 1rem;
-    padding-bottom: 1rem;
-  }
-
-  .avatar {
-    width: 60px;
-    height: 60px;
-    font-size: 1.4rem;
-  }
-
-  .user-info h2 {
-    font-size: 1rem;
-  }
-
-  .role {
-    font-size: 0.85rem;
-  }
-
-  .profil-details {
-    margin-bottom: 1rem;
-  }
-
-  .section {
-    margin-bottom: 1rem;
-  }
-
-  .section h3 {
-    font-size: 0.9rem;
-    margin: 0 0 0.5rem 0;
-  }
-
-  .detail-row {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: 0.5rem 0;
-    gap: 0.25rem;
-  }
-
-  .label {
-    min-width: auto;
-    text-align: left;
-  }
-
-  .value {
-    text-align: left;
-    flex: 1;
-  }
-
-  .form-section {
-    margin-bottom: 1rem;
-  }
-
-  .form-row {
-    grid-template-columns: 1fr;
-    gap: 0.5rem;
-  }
-
-  .form-group label {
-    font-size: 0.9rem;
-  }
-
-  .form-group input,
-  .form-group textarea {
-    padding: 0.6rem;
-    font-size: 16px; /* Prevent zoom on iOS */
-  }
-
-  .actions {
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-
-  .btn {
-    width: 100%;
-    padding: 0.6rem 1rem;
-    font-size: 0.9rem;
-  }
+@media (max-width: 680px) {
+  .form-grid-2, .form-grid-3 { grid-template-columns: 1fr; }
 }
 </style>

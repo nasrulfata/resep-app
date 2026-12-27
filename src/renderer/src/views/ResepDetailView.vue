@@ -3,6 +3,9 @@ import { ref, computed } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useResepStore } from '../stores/resep'
 import { usePenjualanStore } from '../stores/penjualan'
+import PageHeader from '../components/ui/PageHeader.vue'
+import AppModal from '../components/ui/AppModal.vue'
+import EmptyState from '../components/ui/EmptyState.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -17,24 +20,19 @@ const resep = computed(() => {
 const totalBahan = computed(() => {
   if (!resep.value) return 0
   return resep.value.bahan
-    .filter(b => b.jenis !== 'kemasan')
+    .filter((b) => b.jenis !== 'kemasan')
     .reduce((sum, b) => sum + b.subtotal, 0)
 })
 
 const totalKemasan = computed(() => {
   if (!resep.value) return 0
   return resep.value.bahan
-    .filter(b => b.jenis === 'kemasan')
+    .filter((b) => b.jenis === 'kemasan')
     .reduce((sum, b) => sum + b.subtotal, 0)
 })
 
-const overhead = computed(() => {
-  return totalBahan.value * 0.20
-})
-
-const penyusutan = computed(() => {
-  return totalBahan.value * 0.10
-})
+const overhead = computed(() => resep.value?.overhead ?? totalBahan.value * 0.2)
+const penyusutan = computed(() => resep.value?.penyusutan ?? totalBahan.value * 0.1)
 
 const goBack = () => {
   router.push('/resep')
@@ -83,579 +81,273 @@ const submitPenjualan = async () => {
 </script>
 
 <template>
-  <div class="detail-container">
-    <div v-if="resep" class="detail-view">
-      <div class="header">
-        <button class="btn-back" @click="goBack">← Kembali</button>
-        <div class="header-main">
-          <h1>{{ resep.nama }}</h1>
-          <button class="btn btn-jual" @click="openJualModal">💰 Catat Penjualan</button>
-        </div>
-      </div>
+  <div class="page-stack">
+    <template v-if="resep">
+      <PageHeader
+        eyebrow="Detail Resep &amp; HPP"
+        :title="resep.nama"
+        :subtitle="`Output: ${resep.porsi} pcs/cup • Waktu buat: ${resep.waktuBuat} menit`"
+        backButton
+        @back="goBack"
+      >
+        <template #actions>
+          <router-link :to="`/resep/${resep.id}/edit`" class="ui-btn ui-btn-outline">✏️ Edit Resep</router-link>
+          <button class="ui-btn ui-btn-emerald" @click="openJualModal">💰 Catat Penjualan</button>
+        </template>
+      </PageHeader>
 
       <div class="detail-grid">
-        <!-- Informasi Resep -->
-        <div class="detail-section">
-          <h2>📝 Informasi Resep</h2>
-          <div class="info-box">
+        <section class="ui-card ui-card-pad">
+          <h2 class="sec-title">📝 Informasi Resep</h2>
+          <div class="info-list">
             <div class="info-row">
-              <span class="label">Deskripsi:</span>
-              <span class="value">{{ resep.deskripsi || 'Tidak ada deskripsi' }}</span>
+              <span>Deskripsi</span>
+              <strong>{{ resep.deskripsi || 'Tidak ada deskripsi' }}</strong>
             </div>
             <div class="info-row">
-              <span class="label">Pcs / Cup / Porsi (Output):</span>
-              <span class="value">{{ resep.porsi }} pcs/cup/porsi</span>
+              <span>Output Resep</span>
+              <strong>{{ resep.porsi }} pcs/cup/porsi</strong>
             </div>
             <div class="info-row">
-              <span class="label">Waktu Buat:</span>
-              <span class="value">{{ resep.waktuBuat }} menit</span>
+              <span>Waktu Buat</span>
+              <strong>{{ resep.waktuBuat }} menit</strong>
             </div>
             <div class="info-row">
-              <span class="label">Catatan:</span>
-              <span class="value">{{ resep.catatan || '-' }}</span>
+              <span>Catatan</span>
+              <strong>{{ resep.catatan || '-' }}</strong>
             </div>
           </div>
-        </div>
+        </section>
 
-        <!-- Ringkasan Kalkulasi HPP -->
-        <div class="detail-section">
-          <h2>📊 Ringkasan HPP & Harga Jual</h2>
-          <div class="info-box">
+        <section class="ui-card ui-card-pad">
+          <h2 class="sec-title">💰 Ringkasan HPP &amp; Margin</h2>
+          <div class="info-list">
             <div class="info-row">
-              <span class="label">Bahan Baku:</span>
-              <span class="value">Rp {{ totalBahan.toLocaleString('id-ID') }}</span>
-            </div>
-            <div class="info-row">
-              <span class="label">Overhead (20%):</span>
-              <span class="value">Rp {{ overhead.toLocaleString('id-ID') }}</span>
+              <span>Total Bahan Baku</span>
+              <strong>Rp {{ totalBahan.toLocaleString('id-ID') }}</strong>
             </div>
             <div class="info-row">
-              <span class="label">Penyusutan (10%):</span>
-              <span class="value">Rp {{ penyusutan.toLocaleString('id-ID') }}</span>
+              <span>Overhead</span>
+              <strong>Rp {{ overhead.toLocaleString('id-ID') }}</strong>
             </div>
             <div class="info-row">
-              <span class="label">Total Kemasan:</span>
-              <span class="value">Rp {{ totalKemasan.toLocaleString('id-ID') }}</span>
-            </div>
-            <div class="info-row highlight-hpp">
-              <span class="label">Total HPP 1 Resep:</span>
-              <span class="value font-semibold">Rp {{ Math.round(resep.hpp || 0).toLocaleString('id-ID') }}</span>
+              <span>Penyusutan Alat</span>
+              <strong>Rp {{ penyusutan.toLocaleString('id-ID') }}</strong>
             </div>
             <div class="info-row">
-              <span class="label">Output Resep:</span>
-              <span class="value">{{ resep.porsi }} pcs/cup</span>
+              <span>Total Kemasan</span>
+              <strong>Rp {{ totalKemasan.toLocaleString('id-ID') }}</strong>
             </div>
-            <div class="info-row highlight-hpp">
-              <span class="label">HPP per Pcs/Cup:</span>
-              <span class="value">Rp {{ Math.round(resep.hargaPerPorsi || 0).toLocaleString('id-ID') }}</span>
+            <div class="info-row highlight">
+              <span>HPP Total (1 Resep)</span>
+              <strong>Rp {{ Math.round(resep.hpp || 0).toLocaleString('id-ID') }}</strong>
             </div>
-            <div class="info-row highlight-price">
-              <span class="label">Harga Jual per Pcs/Cup:</span>
-              <span class="value">Rp {{ (resep.hargaJual || 0).toLocaleString('id-ID') }}</span>
+            <div class="info-row highlight">
+              <span>HPP per Pcs/Cup</span>
+              <strong>Rp {{ Math.round(resep.hargaPerPorsi || 0).toLocaleString('id-ID') }}</strong>
             </div>
-            <div class="info-row highlight-profit">
-              <span class="label">Keuntungan:</span>
-              <span :class="['profit-badge', (resep.keuntungan || 0) >= 0 ? 'profit-positive' : 'profit-negative']">
+            <div class="info-row">
+              <span>Harga Jual / Pcs</span>
+              <strong class="text-navy">Rp {{ (resep.hargaJual || 0).toLocaleString('id-ID') }}</strong>
+            </div>
+            <div class="info-row">
+              <span>Keuntungan</span>
+              <span :class="['profit-pill', (resep.keuntungan || 0) >= 0 ? 'pos' : 'neg']">
                 {{ (resep.keuntungan || 0) >= 0 ? '+' : '' }}{{ (resep.keuntungan || 0).toFixed(1) }}% (Rp {{ Math.max(0, Math.round((resep.hargaJual || 0) - (resep.hargaPerPorsi || 0))).toLocaleString('id-ID') }} / pcs)
               </span>
             </div>
           </div>
-        </div>
+        </section>
       </div>
 
-      <!-- Tabel Bahan Baku -->
-      <div class="bahan-section">
-        <h2>🍳 1. Daftar Bahan Baku</h2>
-        <div v-if="resep.bahan.filter(b => b.jenis !== 'kemasan').length" class="table-container">
-          <table class="table">
+      <section class="ui-card ui-card-pad">
+        <h2 class="sec-title">🍳 Daftar Bahan Baku</h2>
+        <div v-if="resep.bahan.filter(b => b.jenis !== 'kemasan').length" class="ui-table-wrap">
+          <table class="ui-table">
             <thead>
               <tr>
                 <th>No</th>
                 <th>Nama Bahan</th>
                 <th>Jumlah</th>
-                <th>Harga Satuan</th>
-                <th>Subtotal</th>
+                <th class="text-right">Harga Satuan</th>
+                <th class="text-right">Subtotal</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="(bahan, idx) in resep.bahan.filter(b => b.jenis !== 'kemasan')" :key="idx">
                 <td>{{ idx + 1 }}</td>
-                <td>{{ bahan.namaBarang }}</td>
+                <td class="fw-bold">{{ bahan.namaBarang }}</td>
                 <td>{{ bahan.jumlah }} {{ bahan.satuan }}</td>
-                <td>Rp {{ bahan.hargaSatuan.toLocaleString('id-ID') }}</td>
-                <td>Rp {{ bahan.subtotal.toLocaleString('id-ID') }}</td>
+                <td class="text-right">Rp {{ bahan.hargaSatuan.toLocaleString('id-ID') }}</td>
+                <td class="text-right fw-bold">Rp {{ bahan.subtotal.toLocaleString('id-ID') }}</td>
               </tr>
             </tbody>
           </table>
         </div>
-        <div v-else class="empty-state">Tidak ada bahan baku</div>
-      </div>
+        <div v-else class="empty-inline">Tidak ada data bahan baku</div>
+      </section>
 
-      <!-- Tabel Kemasan -->
-      <div class="bahan-section">
-        <h2>📦 2. Daftar Kemasan / Packaging</h2>
-        <div v-if="resep.bahan.filter(b => b.jenis === 'kemasan').length" class="table-container">
-          <table class="table">
+      <section class="ui-card ui-card-pad">
+        <h2 class="sec-title">📦 Daftar Kemasan / Packaging</h2>
+        <div v-if="resep.bahan.filter(b => b.jenis === 'kemasan').length" class="ui-table-wrap">
+          <table class="ui-table">
             <thead>
               <tr>
                 <th>No</th>
-                <th>Kemasan</th>
+                <th>Nama Kemasan</th>
                 <th>Jumlah</th>
-                <th>Harga Satuan</th>
-                <th>Subtotal</th>
+                <th class="text-right">Harga Satuan</th>
+                <th class="text-right">Subtotal</th>
               </tr>
             </thead>
             <tbody>
               <tr v-for="(bahan, idx) in resep.bahan.filter(b => b.jenis === 'kemasan')" :key="idx">
                 <td>{{ idx + 1 }}</td>
-                <td>{{ bahan.namaBarang }}</td>
+                <td class="fw-bold">{{ bahan.namaBarang }}</td>
                 <td>{{ bahan.jumlah }} {{ bahan.satuan }}</td>
-                <td>Rp {{ bahan.hargaSatuan.toLocaleString('id-ID') }}</td>
-                <td>Rp {{ bahan.subtotal.toLocaleString('id-ID') }}</td>
+                <td class="text-right">Rp {{ bahan.hargaSatuan.toLocaleString('id-ID') }}</td>
+                <td class="text-right fw-bold">Rp {{ bahan.subtotal.toLocaleString('id-ID') }}</td>
               </tr>
             </tbody>
           </table>
         </div>
-        <div v-else class="empty-state">Tidak ada kemasan</div>
-      </div>
+        <div v-else class="empty-inline">Tidak ada data kemasan</div>
+      </section>
 
-      <div class="actions">
-        <router-link :to="`/resep/${resep.id}/edit`" class="btn btn-edit">✏️ Edit Resep</router-link>
-        <button class="btn btn-back-to-list" @click="goBack">Kembali ke Daftar</button>
-      </div>
-    </div>
-
-    <div v-else class="not-found">
-      <p>Resep tidak ditemukan</p>
-      <button class="btn btn-primary" @click="goBack">Kembali</button>
-    </div>
-
-    <!-- Jual Modal -->
-    <div v-if="showJualModal" class="modal-overlay" @click.self="closeJualModal">
-      <div class="modal-content">
-        <div class="modal-header">
-          <h3>💰 Catat Transaksi Penjualan</h3>
-          <button class="btn-close" @click="closeJualModal">&times;</button>
-        </div>
-        <div class="modal-body">
-          <p>Masukkan jumlah pcs / cup / porsi resep <strong>{{ resep?.nama }}</strong> yang terjual:</p>
-          <div class="form-group">
-            <label>Jumlah Terjual (Pcs / Cup / Porsi)</label>
-            <input v-model.number="jualPorsi" type="number" min="1" required class="form-control" />
+      <!-- Jual Modal -->
+      <AppModal
+        :show="showJualModal"
+        title="💰 Catat Transaksi Penjualan"
+        :subtitle="resep.nama"
+        size="sm"
+        @close="closeJualModal"
+      >
+        <div class="jual-body">
+          <div class="ui-field">
+            <label class="ui-label">Jumlah Terjual (Pcs / Cup / Porsi)</label>
+            <input v-model.number="jualPorsi" type="number" min="1" class="ui-input" required />
           </div>
-          <div class="summary-details">
-            <div class="detail-line">
-              <span>HPP per Pcs/Cup/Porsi:</span>
-              <span>Rp {{ Math.round(resep?.hargaPerPorsi || 0).toLocaleString('id-ID') }}</span>
+          <div class="jual-summary">
+            <div class="js-row">
+              <span>HPP per Pcs:</span>
+              <span>Rp {{ Math.round(resep.hargaPerPorsi || 0).toLocaleString('id-ID') }}</span>
             </div>
-            <div class="detail-line">
-              <span>Harga Jual per Pcs/Cup/Porsi:</span>
-              <span>Rp {{ (resep?.hargaJual || 0).toLocaleString('id-ID') }}</span>
+            <div class="js-row">
+              <span>Harga Jual per Pcs:</span>
+              <span>Rp {{ (resep.hargaJual || 0).toLocaleString('id-ID') }}</span>
             </div>
-            <div class="detail-line total">
+            <div class="js-row js-total">
               <span>Total Pendapatan:</span>
-              <span>Rp {{ ((resep?.hargaJual || 0) * jualPorsi).toLocaleString('id-ID') }}</span>
+              <strong>Rp {{ Math.round((resep.hargaJual || 0) * jualPorsi).toLocaleString('id-ID') }}</strong>
+            </div>
+            <div class="js-row text-emerald">
+              <span>Total Keuntungan:</span>
+              <strong>Rp {{ Math.round(((resep.hargaJual || 0) - (resep.hargaPerPorsi || 0)) * jualPorsi).toLocaleString('id-ID') }}</strong>
             </div>
           </div>
         </div>
-        <div class="modal-footer">
-          <button class="btn btn-secondary" @click="closeJualModal">Batal</button>
-          <button class="btn btn-primary" @click="submitPenjualan">Simpan Transaksi</button>
-        </div>
-      </div>
-    </div>
+
+        <template #footer>
+          <button type="button" class="ui-btn ui-btn-secondary" @click="closeJualModal">Batal</button>
+          <button type="button" class="ui-btn ui-btn-emerald" @click="submitPenjualan">Simpan Penjualan</button>
+        </template>
+      </AppModal>
+    </template>
+
+    <EmptyState
+      v-else
+      icon="📋"
+      title="Resep tidak ditemukan"
+      description="Data resep yang Anda cari tidak tersedia atau telah dihapus."
+    >
+      <button class="ui-btn ui-btn-primary ui-btn-sm" @click="goBack">← Kembali ke Daftar Resep</button>
+    </EmptyState>
   </div>
 </template>
 
 <style scoped>
-.detail-container {
-  width: 100%;
-}
-
-.detail-view {
-  background: rgba(255, 255, 255, 0.95);
-  border: 1px solid #e2e8f0;
-  border-radius: 18px;
-  overflow: hidden;
-  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06);
-}
-
-.header {
-  padding: 1.8rem;
-  border-bottom: 1px solid #e2e8f0;
-}
-
-.header-main {
+.page-stack {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 1rem;
-}
-
-.btn-back {
-  background: #f3f4f6;
-  color: #4b5563;
-  border: 1px solid #e5e7eb;
-  padding: 0.5rem 1rem;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  margin-bottom: 1rem;
-  transition: 0.3s;
-}
-
-.btn-back:hover {
-  background: #e5e7eb;
-}
-
-.header h1 {
-  margin: 0;
-  font-size: clamp(1.4rem, 5vw, 2rem);
-  color: #1f2937;
-  font-weight: 700;
+  flex-direction: column;
+  gap: 1.15rem;
+  width: 100%;
 }
 
 .detail-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2rem;
-  padding: 1.8rem;
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 1rem;
 }
 
-.detail-section,
-.bahan-section {
-  margin-bottom: 1rem;
+.sec-title {
+  margin: 0 0 0.9rem;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--brand-navy);
+  padding-bottom: 0.45rem;
+  border-bottom: 2px solid var(--border-color);
 }
 
-.detail-section h2,
-.bahan-section h2 {
-  font-size: 1.1rem;
-  margin: 0 0 1rem;
-  color: #312e81;
-  border-bottom: 2px solid #c7d2fe;
-  padding-bottom: 0.5rem;
-  font-weight: 700;
-}
-
-.info-box {
-  background: #fff;
-  border: 1px solid #e2e8f0;
-  border-radius: 14px;
-  padding: 1.2rem;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.02);
-}
-
+.info-list { display: flex; flex-direction: column; gap: 0.45rem; }
 .info-row {
   display: flex;
   justify-content: space-between;
-  padding: 0.75rem 0;
-  border-bottom: 1px solid #f1f5f9;
-}
-
-.info-row:last-child {
-  border-bottom: none;
-}
-
-.label {
-  font-weight: 600;
-  color: #475569;
-}
-
-.value {
-  color: #1e293b;
-  text-align: right;
-  max-width: 60%;
-  word-break: break-word;
-}
-
-.highlight-hpp {
-  background-color: #faf5ff;
-}
-
-.highlight-hpp .value {
-  color: #7c3aed;
-  font-weight: 700;
-}
-
-.highlight-price {
-  background-color: #f0fdf4;
-}
-
-.highlight-price .value {
-  color: #16a34a;
-  font-weight: 800;
-}
-
-.highlight-profit {
   align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px dashed #e2e8f0;
+  font-size: 0.88rem;
+  color: var(--text-secondary);
+  flex-wrap: wrap;
+}
+.info-row:last-child { border-bottom: none; }
+.info-row.highlight {
+  background: #eff6ff;
+  padding: 0.55rem 0.75rem;
+  border-radius: 8px;
+  border-bottom: none;
+  color: var(--brand-navy);
 }
 
-.profit-badge {
-  display: inline-block;
+.text-navy { color: var(--brand-navy); }
+.fw-bold { font-weight: 700; }
+
+.profit-pill {
   padding: 0.3rem 0.65rem;
   border-radius: 8px;
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: 0.82rem;
 }
+.profit-pill.pos { background: #dcfce7; color: #166534; }
+.profit-pill.neg { background: #fee2e2; color: #b91c1c; }
 
-.profit-positive {
-  background-color: #d1fae5;
-  color: #065f46;
-}
-
-.profit-negative {
-  background-color: #fee2e2;
-  color: #991b1b;
-}
-
-.bahan-section {
-  padding: 1.8rem;
-  border-top: 1px solid #e2e8f0;
-}
-
-.table-container {
-  overflow-x: auto;
-  border-radius: 12px;
-  border: 1px solid #e2e8f0;
-}
-
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  background: #fff;
-}
-
-.table th,
-.table td {
-  padding: 0.85rem;
-  text-align: left;
-  border-bottom: 1px solid #e5e7eb;
-}
-
-.table th {
-  background: #f8fafc;
-  color: #312e81;
-  font-weight: 700;
-}
-
-.table td {
-  color: #334155;
-}
-
-.table tbody tr:hover {
-  background: #f8fafc;
-}
-
-.empty-state {
+.empty-inline {
+  padding: 1.25rem;
   text-align: center;
-  padding: 1.5rem;
-  color: #64748b;
-  background: #f8fafc;
-  border-radius: 12px;
-  border: 1px dashed #cbd5e1;
-}
-
-.actions {
-  padding: 1.8rem;
-  border-top: 1px solid #e2e8f0;
-  display: flex;
-  gap: 1rem;
-  justify-content: flex-end;
-}
-
-.btn {
-  padding: 0.75rem 1.5rem;
-  border: none;
-  border-radius: 12px;
-  cursor: pointer;
-  transition: all 0.3s;
-  font-weight: 600;
-  font-size: 0.95rem;
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-}
-
-.btn-edit {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  color: #fff;
-  box-shadow: 0 8px 16px rgba(16, 185, 129, 0.2);
-}
-
-.btn-edit:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 20px rgba(16, 185, 129, 0.28);
-}
-
-.btn-jual {
-  background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
-  color: #fff;
-  box-shadow: 0 8px 16px rgba(99, 102, 241, 0.2);
-}
-
-.btn-jual:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 10px 20px rgba(99, 102, 241, 0.28);
-}
-
-.btn-back-to-list {
-  background: #f3f4f6;
-  color: #4b5563;
-  border: 1px solid #e5e7eb;
-}
-
-.btn-back-to-list:hover {
-  background: #e5e7eb;
-}
-
-.not-found {
-  padding: 3rem;
-  text-align: center;
-  background: white;
-  border-radius: 18px;
-}
-
-/* Jual Modal Styles */
-.modal-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100vw;
-  height: 100vh;
-  background: rgba(15, 23, 42, 0.5);
-  backdrop-filter: blur(4px);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-  padding: 1rem;
-}
-
-.modal-content {
-  background: white;
-  border-radius: 18px;
-  width: 100%;
-  max-width: 500px;
-  overflow: hidden;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
-  animation: modalEnter 0.3s ease-out;
-}
-
-.modal-header {
-  padding: 1.25rem 1.5rem;
-  border-bottom: 1px solid #e2e8f0;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.modal-header h3 {
-  margin: 0;
-  font-size: 1.2rem;
-  color: #1e293b;
-  font-weight: 700;
-}
-
-.btn-close {
-  background: none;
-  border: none;
-  font-size: 1.5rem;
-  cursor: pointer;
-  color: #64748b;
-}
-
-.modal-body {
-  padding: 1.5rem;
-}
-
-.form-group label {
-  display: block;
-  font-weight: 600;
-  margin-bottom: 0.5rem;
-  color: #334155;
-}
-
-.form-control {
-  width: 100%;
-  padding: 0.8rem;
-  border: 1.5px solid #cbd5e1;
+  background: var(--bg-subtle);
   border-radius: 10px;
-  font-size: 1rem;
+  color: var(--text-muted);
+  font-size: 0.86rem;
 }
 
-.summary-details {
-  background: #f8fafc;
-  padding: 1rem;
+.jual-body { display: flex; flex-direction: column; gap: 1rem; }
+.jual-summary {
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-color);
   border-radius: 12px;
-  margin-top: 1.25rem;
-}
-
-.detail-line {
+  padding: 0.9rem 1rem;
   display: flex;
-  justify-content: space-between;
-  padding: 0.4rem 0;
-  font-size: 0.9rem;
-  color: #64748b;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.88rem;
 }
-
-.detail-line.total {
-  border-top: 1.5px solid #cbd5e1;
-  padding-top: 0.65rem;
-  margin-top: 0.5rem;
-  font-weight: 800;
-  color: #1e293b;
-  font-size: 1.05rem;
+.js-row { display: flex; justify-content: space-between; color: var(--text-secondary); }
+.js-total {
+  border-top: 1px dashed var(--border-strong);
+  padding-top: 0.45rem;
+  margin-top: 0.2rem;
+  color: var(--brand-navy);
+  font-size: 0.98rem;
 }
-
-.modal-footer {
-  padding: 1rem 1.5rem;
-  border-top: 1px solid #e2e8f0;
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
-}
-
-@keyframes modalEnter {
-  from {
-    opacity: 0;
-    transform: scale(0.95) translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
-  }
-}
-
-@media (max-width: 768px) {
-  .detail-grid {
-    grid-template-columns: 1fr;
-    gap: 1rem;
-    padding: 1rem;
-  }
-
-  .header-main {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .btn-jual {
-    width: 100%;
-  }
-
-  .bahan-section {
-    padding: 1rem;
-  }
-
-  .actions {
-    flex-direction: column;
-    padding: 1rem;
-  }
-
-  .btn {
-    width: 100%;
-  }
-}
+.text-emerald { color: var(--brand-emerald); }
 </style>
