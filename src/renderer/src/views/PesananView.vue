@@ -147,10 +147,21 @@ const onResepSelect = (item: PesananItem) => {
 }
 
 const recalcRow = (item: PesananItem) => {
-  const qty = Math.max(1, Math.floor(Number(item.jumlah) || 1))
-  item.jumlah = qty
+  const qty = Math.max(0, Math.floor(Number(item.jumlah) || 0))
   item.subtotal = (Number(item.hargaSatuan) || 0) * qty
   item.subtotalHpp = (Number(item.hpp) || 0) * qty
+}
+
+const normalizeQty = (item: PesananItem) => {
+  const qty = Math.max(1, Math.floor(Number(item.jumlah) || 1))
+  item.jumlah = qty
+  recalcRow(item)
+}
+
+const stepQty = (item: PesananItem, delta: number) => {
+  const current = Math.floor(Number(item.jumlah) || 0)
+  item.jumlah = Math.max(1, current + delta)
+  recalcRow(item)
 }
 
 const openCreateModal = () => {
@@ -229,6 +240,12 @@ const savePesanan = async () => {
   if (form.value.items.length === 0) {
     alert('Minimal harus memilih 1 produk/resep')
     return
+  }
+  for (const item of form.value.items) {
+    if (!item.jumlah || item.jumlah < 1) {
+      alert(`Jumlah untuk "${item.namaResep}" minimal 1`)
+      return
+    }
   }
 
   const extraCost = form.value.pakaiKardus
@@ -745,48 +762,56 @@ watch([searchQuery, activeFilter, sortBy], () => {
             <button type="button" class="ui-btn ui-btn-outline ui-btn-xs" @click="addResepRow">+ Tambah Produk/Resep</button>
           </div>
 
-          <div class="ui-table-wrap">
-            <table class="inner-table">
-              <thead>
-                <tr>
-                  <th style="width: 36px;">No</th>
-                  <th>Pilih Resep</th>
-                  <th style="width: 130px;">Harga Satuan</th>
-                  <th style="width: 82px;">Jumlah</th>
-                  <th class="text-right" style="width: 120px;">Subtotal</th>
-                  <th style="width: 48px;"></th>
-                </tr>
-              </thead>
-              <tbody>
-                <tr v-for="(item, idx) in form.items" :key="idx">
-                  <td class="text-center">{{ idx + 1 }}</td>
-                  <td>
-                    <select v-model.number="item.resepId" @change="onResepSelect(item)" class="ui-select" required>
-                      <option v-for="r in resepStore.items" :key="r.id" :value="r.id">
-                        {{ r.nama }} (HPP: {{ formatRupiah(r.hargaPerPorsi || 0) }} | Jual: {{ formatRupiah(r.hargaJual || 0) }})
-                      </option>
-                    </select>
-                  </td>
-                  <td>
-                    <input v-model.number="item.hargaSatuan" type="number" min="0" class="ui-input" @input="recalcRow(item)" required />
-                  </td>
-                  <td>
-                    <input v-model.number="item.jumlah" type="number" min="1" class="ui-input text-center" @input="recalcRow(item)" required />
-                  </td>
-                  <td class="text-right fw-bold">{{ formatRupiah(item.subtotal) }}</td>
-                  <td class="text-center">
-                    <button
-                      type="button"
-                      class="ui-icon-btn danger"
-                      :disabled="form.items.length <= 1"
-                      @click="removeResepRow(idx)"
-                    >
-                      🗑️
-                    </button>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+          <div class="order-items-list">
+            <div v-for="(item, idx) in form.items" :key="idx" class="order-item-row-card">
+              <div class="oir-top">
+                <span class="oir-num">#{{ idx + 1 }}</span>
+                <div class="ui-field oir-select-wrap">
+                  <label class="ui-label">Pilih Produk / Resep *</label>
+                  <select v-model.number="item.resepId" @change="onResepSelect(item)" class="ui-select oir-select" required>
+                    <option v-for="r in resepStore.items" :key="r.id" :value="r.id">
+                      {{ r.nama }} — Jual: {{ formatRupiah(r.hargaJual || 0) }} (HPP: {{ formatRupiah(r.hargaPerPorsi || 0) }})
+                    </option>
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  class="ui-icon-btn danger oir-del"
+                  :disabled="form.items.length <= 1"
+                  @click="removeResepRow(idx)"
+                  title="Hapus item"
+                >
+                  🗑️
+                </button>
+              </div>
+
+              <div class="oir-bottom">
+                <div class="ui-field">
+                  <label class="ui-label">Harga Satuan (Rp)</label>
+                  <input v-model.number="item.hargaSatuan" type="number" min="0" class="ui-input" @input="recalcRow(item)" required />
+                </div>
+                <div class="ui-field">
+                  <label class="ui-label">Jumlah Item</label>
+                  <div class="qty-stepper">
+                    <button type="button" class="qty-btn" @click="stepQty(item, -1)">−</button>
+                    <input
+                      v-model.number="item.jumlah"
+                      type="number"
+                      min="1"
+                      class="ui-input text-center qty-num"
+                      @input="recalcRow(item)"
+                      @blur="normalizeQty(item)"
+                      required
+                    />
+                    <button type="button" class="qty-btn" @click="stepQty(item, 1)">+</button>
+                  </div>
+                </div>
+                <div class="ui-field">
+                  <label class="ui-label">Subtotal</label>
+                  <div class="oir-subtotal">{{ formatRupiah(item.subtotal) }}</div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div class="kardus-box">
@@ -1219,6 +1244,96 @@ watch([searchQuery, activeFilter, sortBy], () => {
 .inner-table th { background: var(--brand-navy); color: #ffffff; padding: 0.65rem 0.75rem; text-align: left; font-size: 0.76rem; }
 .inner-table td { padding: 0.6rem 0.75rem; border-bottom: 1px solid var(--border-color); }
 
+.order-items-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.order-item-row-card {
+  background: #ffffff;
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.oir-top {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+
+.oir-num {
+  font-weight: 800;
+  color: var(--brand-navy);
+  font-size: 0.85rem;
+  padding-bottom: 0.65rem;
+  flex-shrink: 0;
+}
+
+.oir-select-wrap {
+  flex: 1;
+  min-width: 0;
+}
+
+.oir-select {
+  width: 100%;
+  text-overflow: ellipsis;
+}
+
+.oir-del {
+  margin-bottom: 0.15rem;
+  flex-shrink: 0;
+}
+
+.oir-bottom {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.qty-stepper {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.qty-btn {
+  width: 34px;
+  height: 38px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-subtle);
+  color: var(--brand-navy);
+  font-weight: 800;
+  font-size: 1rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.qty-btn:hover { background: #e2e8f0; }
+
+.qty-num {
+  min-width: 52px;
+}
+
+.oir-subtotal {
+  height: 38px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 0.75rem;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  font-weight: 800;
+  color: var(--brand-navy);
+  font-size: 0.9rem;
+}
+
 .kardus-box {
   margin-top: 0.9rem;
   background: #ffffff;
@@ -1270,7 +1385,7 @@ watch([searchQuery, activeFilter, sortBy], () => {
 }
 
 @media (max-width: 680px) {
-  .form-grid-2, .form-grid-3 { grid-template-columns: 1fr; }
+  .form-grid-2, .form-grid-3, .oir-bottom { grid-template-columns: 1fr; }
   .sort-w { width: 100%; }
 }
 </style>
